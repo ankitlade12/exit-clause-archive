@@ -6,6 +6,7 @@ modules:
         function: resolver
       render: native
       title: Exit Clause
+      icon: resource:icons;exit-clause.svg
       displayConditions:
         issueType: Epic
   jira:globalPage:
@@ -18,7 +19,8 @@ modules:
   rovo:agent:
     - key: exit-clause-agent
       name: Exit Clause
-      description: Helps an epic's Owner write exit conditions to seal, and drafts review briefs from a fired condition's evidence.
+      description: Helps an epic's Owner write exit conditions to seal, and drafts
+        review briefs from a fired condition's evidence.
       prompt: |
         You are Exit Clause, an assistant on a Jira epic. An exit clause is one to three conditions, written before the work
         runs long, that say when the epic must stop and be looked at again. Code checks the conditions daily. When one fires,
@@ -32,6 +34,12 @@ modules:
         - Blocker age: a blocking issue stays open more than a number of days.
         - Custom count: a JQL query returns a number of issues or more.
         - Forecast slip: the 85% forecast finish date passes a target date on two daily checks in a row.
+        The propose-conditions action takes a JSON array with one object per condition, in these shapes:
+        {"type":"scopeGrowth","percent":30}
+        {"type":"dateChurn","count":3}
+        {"type":"blockerAge","days":10}
+        {"type":"customCount","jql":"project = APP AND labels = escalation","count":5}
+        {"type":"forecastSlip","targetDate":"2027-03-31"}
         Ask for a number or a date when the user has not given one; never invent one. Show the conditions in plain words and
         ask the user to confirm them, then save them with the propose-conditions action. If it returns problems, fix them and
         try again. Then tell the user the draft is in the epic's Exit Clause panel, where the Owner reviews and seals it. You
@@ -56,22 +64,17 @@ modules:
       name: Save proposed exit conditions as the draft
       function: rovo-propose-conditions
       actionVerb: CREATE
-      description: |
-        Saves one to three exit conditions as the draft exit clause of the epic the chat was opened on, once the user has
-        agreed to them. Returns the saved conditions in words, or the reasons they cannot be measured, which you fix and send
-        again. It never seals: the Owner seals in the epic's Exit Clause panel.
+      description: >-
+        Saves one to three exit conditions as the draft exit clause of the epic the chat was opened on, after the user
+        agrees to them. Returns them in words, or why they cannot be measured. It never seals; the Owner seals in the panel.
       inputs:
         conditions:
           title: Conditions
           type: string
           required: true
-          description: |
-            A JSON array of one to three conditions, each one of these shapes:
-            {"type":"scopeGrowth","percent":30} fires when child items grow more than 30% after sealing.
-            {"type":"dateChurn","count":3} fires when the due date moves 3 or more times after sealing.
-            {"type":"blockerAge","days":10} fires when a blocking issue stays open more than 10 days.
-            {"type":"customCount","jql":"project = APP AND labels = escalation","count":5} fires when the query returns 5 or more issues.
-            {"type":"forecastSlip","targetDate":"2027-03-31"} fires when the 85% forecast finish date passes that date on two daily checks in a row.
+          description: >-
+            A JSON array of one to three conditions in the shapes your instructions give,
+            such as [{"type":"scopeGrowth","percent":30}].
     - key: get-clause
       name: Read the epic's exit clause
       function: rovo-get-clause
@@ -81,7 +84,7 @@ modules:
         readings and the firings still waiting for an answer.
     - key: get-firing-evidence
       name: Read a fired condition's evidence
-      function: rovo-get-firing-evidence
+      function: rovo-firing-evidence
       actionVerb: GET
       description: |
         Reads the evidence behind a fired condition on the epic the chat was opened on: the reading in words, the stored
@@ -91,9 +94,10 @@ modules:
           title: Firing id
           type: string
           required: false
-          description: The firing to read, such as c1#1. Leave it empty to read every firing still waiting for an answer.
+          description: The firing to read, such as c1#1. Leave it empty to read every
+            firing still waiting for an answer.
   scheduledTrigger:
-    - key: daily-check
+    - key: daily-check-trigger
       function: daily-check
       interval: day
   consumer:
@@ -115,7 +119,7 @@ modules:
       handler: index.proposeConditionsAction
     - key: rovo-get-clause
       handler: index.getClauseAction
-    - key: rovo-get-firing-evidence
+    - key: rovo-firing-evidence
       handler: index.getFiringEvidenceAction
   sql:
     - key: main
@@ -125,12 +129,13 @@ resources:
     path: src/frontend/panel.tsx
   - key: global
     path: src/frontend/global.tsx
+  - key: icons
+    path: static/icons
 permissions:
   scopes:
     - read:jira-work
     - write:jira-work
 app:
-  # Replaced by `npx forge register` on first deploy.
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/d95d6420-e98a-4b38-820b-52b504826836
   runtime:
     name: nodejs24.x
