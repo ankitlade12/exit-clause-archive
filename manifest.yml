@@ -8,9 +8,16 @@ modules:
       title: Exit Clause
       displayConditions:
         issueType: Epic
+  scheduledTrigger:
+    - key: daily-check
+      function: daily-check
+      interval: day
   function:
     - key: resolver
       handler: index.resolver
+    - key: daily-check
+      handler: index.dailyCheck
+      timeoutSeconds: 900
   sql:
     - key: main
       engine: mysql

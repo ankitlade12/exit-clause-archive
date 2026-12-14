@@ -1,5 +1,5 @@
 /** Forge SQL access: one place that owns the schema. Migrations run lazily before the first query of an invocation. */
-import { migrationRunner, sql } from "@forge/sql";
+import { migrationRunner, sql, type UpdateQueryResponse } from "@forge/sql";
 
 const MIGRATIONS: ReadonlyArray<readonly [name: string, statement: string]> = [
   [
@@ -9,6 +9,44 @@ const MIGRATIONS: ReadonlyArray<readonly [name: string, statement: string]> = [
       conditions TEXT NOT NULL,
       updated_by VARCHAR(128) NOT NULL,
       updated_at VARCHAR(32) NOT NULL
+    )`,
+  ],
+  [
+    "v002_create_clause_event",
+    `CREATE TABLE IF NOT EXISTS clause_event (
+      clause_id VARCHAR(80) NOT NULL,
+      seq INT NOT NULL,
+      kind VARCHAR(16) NOT NULL,
+      epic_key VARCHAR(64) NOT NULL,
+      project_key VARCHAR(64) NULL,
+      team VARCHAR(255) NULL,
+      actor VARCHAR(128) NOT NULL,
+      reason TEXT NULL,
+      body TEXT NOT NULL,
+      occurred_at VARCHAR(32) NOT NULL,
+      PRIMARY KEY (clause_id, seq),
+      KEY clause_event_epic (epic_key)
+    )`,
+  ],
+  [
+    "v003_create_firing",
+    `CREATE TABLE IF NOT EXISTS firing (
+      clause_id VARCHAR(80) NOT NULL,
+      condition_id VARCHAR(32) NOT NULL,
+      crossing INT NOT NULL,
+      fired_at VARCHAR(32) NOT NULL,
+      reading TEXT NOT NULL,
+      PRIMARY KEY (clause_id, condition_id, crossing)
+    )`,
+  ],
+  [
+    "v004_create_check_result",
+    `CREATE TABLE IF NOT EXISTS check_result (
+      clause_id VARCHAR(80) NOT NULL,
+      check_day VARCHAR(10) NOT NULL,
+      checked_at VARCHAR(32) NOT NULL,
+      readings TEXT NOT NULL,
+      PRIMARY KEY (clause_id, check_day)
     )`,
   ],
 ];
@@ -33,7 +71,9 @@ export async function select<Row>(statement: string, ...params: unknown[]): Prom
   return Array.isArray(rows) ? rows : [];
 }
 
-export async function write(statement: string, ...params: unknown[]): Promise<void> {
+/** Returns the number of rows changed: 0 when `INSERT IGNORE` met an existing key. */
+export async function write(statement: string, ...params: unknown[]): Promise<number> {
   await ensureSchema();
-  await sql.prepare(statement).bindParams(...params).execute();
+  const { rows } = await sql.prepare<UpdateQueryResponse>(statement).bindParams(...params).execute();
+  return rows.affectedRows;
 }
