@@ -9,3 +9,7 @@
 - [ ] Amend without a reason is refused
 - [ ] Loosening is flagged; tightening is logged but not flagged
 - [ ] A stopped clause cannot be amended
+
+## Comments
+
+- 2026-12-14: Code complete: amend needs a reason, refuses a no-op and a stopped clause, flags loosening as a moved goalpost; the panel has an amend form (Owner only) and an amendment log. Waiting on deploy for the on-site check.

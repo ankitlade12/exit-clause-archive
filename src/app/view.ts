@@ -29,6 +29,17 @@ export interface FiringView {
   readonly ignoredAt: string | null;
 }
 
+export interface AmendmentView {
+  readonly at: string;
+  readonly by: string;
+  /** Null when the amendment added the condition. */
+  readonly before: string | null;
+  /** Null when the amendment removed the condition. */
+  readonly after: string | null;
+  readonly movedGoalpost: boolean;
+  readonly reason: string;
+}
+
 export interface ClauseView {
   readonly clauseId: string;
   readonly status: SealedClause["status"];
@@ -46,6 +57,7 @@ export interface ClauseView {
   /** No check yet today on the clause's clock, so opening the panel should run one. */
   readonly stale: boolean;
   readonly firings: readonly FiringView[];
+  readonly amendments: readonly AmendmentView[];
 }
 
 /** Everything the epic panel shows. */
@@ -91,6 +103,14 @@ export function clauseView(history: ClauseHistory, now: Date, viewer: string): C
         },
       ];
     }),
+    amendments: clause.amendments.map((a) => ({
+      at: a.at,
+      by: a.by,
+      before: a.before === null ? null : describeCondition(a.before),
+      after: a.after === null ? null : describeCondition(a.after),
+      movedGoalpost: a.movedGoalpost,
+      reason: a.reason,
+    })),
   };
 }
 

@@ -62,3 +62,25 @@ describe("the panel's view of a sealed clause", () => {
     ]);
   });
 });
+
+describe("the amendment log", () => {
+  it("words each amendment's before and after, with its reason, and flags a moved goalpost", () => {
+    const amended: ClauseHistory = {
+      ...history,
+      events: [
+        ...history.events,
+        { kind: "amend", seq: 2, at: "2026-12-02T10:00:00.000Z", by: "owner-1", reason: "Discovery doubled the scope", conditions: [{ ...scope, threshold: 0.6 }, churn] },
+      ],
+    };
+    expect(clauseView(amended, new Date("2026-12-02T12:00:00.000Z"), "owner-1").amendments).toEqual([
+      {
+        at: "2026-12-02T10:00:00.000Z",
+        by: "owner-1",
+        before: "Child items grow more than 30% after sealing",
+        after: "Child items grow more than 60% after sealing",
+        movedGoalpost: true,
+        reason: "Discovery doubled the scope",
+      },
+    ]);
+  });
+});

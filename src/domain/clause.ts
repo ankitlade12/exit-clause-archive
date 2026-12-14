@@ -302,6 +302,7 @@ export function amend(
   const removed = clause.conditions
     .filter((before) => !conditions.some((c) => c.id === before.id))
     .map((before) => record(before.id, before, null));
+  if (changed.length + removed.length === 0) throw new ClauseRuleError("Nothing changed; edit a condition first");
   return { ...clause, conditions, amendments: [...clause.amendments, ...changed, ...removed] };
 }
 

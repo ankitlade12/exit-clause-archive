@@ -19,7 +19,7 @@ import ForgeReconciler, {
   User,
 } from "@forge/react";
 import { call } from "./call";
-import type { ClauseView, ConditionView, FiringView, PanelState } from "../app/view";
+import type { AmendmentView, ClauseView, ConditionView, FiringView, PanelState } from "../app/view";
 import type { AnswerKind } from "../domain/clause";
 import type { Condition, ConditionType } from "../domain/condition";
 import { describeCondition } from "../domain/describe";
@@ -71,11 +71,11 @@ function nextId(conditions: readonly Condition[]): string {
   for (let n = 1; ; n++) if (!used.has(`c${n}`)) return `c${n}`;
 }
 
-function NewConditionFields({ type, values, set }: { type: ConditionType; values: ConditionInput; set: (key: string, value: string) => void }) {
+function NewConditionFields({ type, values, set, prefix = "" }: { type: ConditionType; values: ConditionInput; set: (key: string, value: string) => void; prefix?: string }) {
   const number = (key: string, label: string) => (
     <Box>
-      <Label labelFor={key}>{label}</Label>
-      <Textfield id={key} type="number" value={values[key] ?? ""} onChange={(e) => set(key, e.target.value)} />
+      <Label labelFor={`${prefix}${key}`}>{label}</Label>
+      <Textfield id={`${prefix}${key}`} type="number" value={values[key] ?? ""} onChange={(e) => set(key, e.target.value)} />
     </Box>
   );
   switch (type) {
@@ -89,8 +89,8 @@ function NewConditionFields({ type, values, set }: { type: ConditionType; values
       return (
         <Stack space="space.100">
           <Box>
-            <Label labelFor="jql">JQL query</Label>
-            <Textfield id="jql" value={values.jql ?? ""} onChange={(e) => set("jql", e.target.value)} />
+            <Label labelFor={`${prefix}jql`}>JQL query</Label>
+            <Textfield id={`${prefix}jql`} value={values.jql ?? ""} onChange={(e) => set("jql", e.target.value)} />
           </Box>
           {number("count", "Fires when it returns this many issues or more")}
         </Stack>
@@ -98,8 +98,8 @@ function NewConditionFields({ type, values, set }: { type: ConditionType; values
     case "forecastSlip":
       return (
         <Box>
-          <Label labelFor="targetDate">Fires when the 85% forecast finish date passes</Label>
-          <DatePicker id="targetDate" value={values.targetDate ?? ""} onChange={(date: string) => set("targetDate", date)} />
+          <Label labelFor={`${prefix}targetDate`}>Fires when the 85% forecast finish date passes</Label>
+          <DatePicker id={`${prefix}targetDate`} value={values.targetDate ?? ""} onChange={(date: string) => set("targetDate", date)} />
         </Box>
       );
   }
@@ -326,6 +326,80 @@ function FiringNotice({ firing, isOwner, onReview }: { firing: FiringView; isOwn
   );
 }
 
+/** Amending is open but never quiet: the change and its reason stay on the clause, and loosening is flagged. */
+function AmendForm({ sealed, onAmended, onCancel }: { sealed: readonly Condition[]; onAmended: (panel: PanelState) => void; onCancel: () => void }) {
+  const [values, setValues] = useState<Record<string, ConditionInput>>(() => Object.fromEntries(sealed.map((c) => [c.id, toInput(c)])));
+  const [reason, setReason] = useState("");
+  const [problems, setProblems] = useState<Problems | undefined>(undefined);
+  const [saving, setSaving] = useState(false);
+  const valuesOf = (c: Condition) => values[c.id] ?? toInput(c);
+
+  const submit = async () => {
+    setSaving(true);
+    try {
+      const result = await call<ActionResponse>("amend", { conditions: sealed.map(valuesOf), reason });
+      if (result.ok) onAmended(result.panel);
+      else setProblems({ title: "Not amended", items: result.problems });
+    } catch {
+      setProblems({ title: "Not amended", items: ["The amendment was not saved. Check your connection and try again."] });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Stack space="space.150">
+      <Text>
+        Change a level below. The change and your reason stay on the clause for good, and a change that makes a condition harder to
+        fire is flagged as a moved goalpost.
+      </Text>
+      {sealed.map((c) => (
+        <Stack key={c.id} space="space.050">
+          <Text weight="medium">{describeCondition(c)}</Text>
+          <NewConditionFields prefix={`${c.id}-`} type={c.type} values={valuesOf(c)} set={(key, value) => setValues({ ...values, [c.id]: { ...valuesOf(c), [key]: value } })} />
+        </Stack>
+      ))}
+      <Box>
+        <Label labelFor="amend-reason">Reason for the change</Label>
+        <TextArea id="amend-reason" value={reason} onChange={(e) => setReason(String(e.target.value ?? ""))} />
+      </Box>
+      <ProblemList problems={problems} />
+      <Inline space="space.100">
+        <LoadingButton appearance="primary" isLoading={saving} onClick={submit}>
+          Save amendment
+        </LoadingButton>
+        <Button appearance="subtle" isDisabled={saving} onClick={onCancel}>
+          Cancel
+        </Button>
+      </Inline>
+    </Stack>
+  );
+}
+
+function AmendmentLog({ amendments }: { amendments: readonly AmendmentView[] }) {
+  if (amendments.length === 0) return null;
+  return (
+    <Stack space="space.100">
+      <Heading size="xsmall">Amendments</Heading>
+      {amendments.map((a, i) => (
+        <Stack key={`${a.at}-${i}`} space="space.025">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            {a.movedGoalpost && <Lozenge appearance="moved">Moved goalpost</Lozenge>}
+            <Text size="small" color="color.text.subtle">
+              {day(a.at)} by
+            </Text>
+            <User accountId={a.by} />
+          </Inline>
+          <Text size="small">{a.before === null ? `Added: ${a.after ?? ""}` : a.after === null ? `Removed: ${a.before}` : `Was: ${a.before}. Now: ${a.after}.`}</Text>
+          <Text size="small" color="color.text.subtle">
+            Reason: {a.reason}
+          </Text>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
 function AnswerList({ firings }: { firings: readonly FiringView[] }) {
   const answered = firings.flatMap((f) => (f.answer !== null && f.answer.settledBy === undefined ? [{ ...f, answer: f.answer }] : []));
   if (answered.length === 0) return null;
@@ -350,6 +424,7 @@ function AnswerList({ firings }: { firings: readonly FiringView[] }) {
 
 function SealedView({ clause, checking, onCheck, onChange }: { clause: ClauseView; checking: boolean; onCheck: () => void; onChange: (panel: PanelState) => void }) {
   const [reviewing, setReviewing] = useState<string | undefined>(undefined);
+  const [amending, setAmending] = useState(false);
   const waiting = clause.firings.filter((f) => f.answer === null);
   const stopped = clause.status === "stopped";
   return (
@@ -395,7 +470,25 @@ function SealedView({ clause, checking, onCheck, onChange }: { clause: ClauseVie
         ))}
       </Stack>
 
+      {clause.isOwner && !stopped && (amending ? (
+        <AmendForm
+          sealed={clause.sealed}
+          onCancel={() => setAmending(false)}
+          onAmended={(panel) => {
+            setAmending(false);
+            onChange(panel);
+          }}
+        />
+      ) : (
+        <Inline>
+          <Button appearance="subtle" onClick={() => setAmending(true)}>
+            Amend conditions
+          </Button>
+        </Inline>
+      ))}
+
       <AnswerList firings={clause.firings} />
+      <AmendmentLog amendments={clause.amendments} />
 
       {!stopped && (
         <Inline space="space.100" alignBlock="center" spread="space-between">

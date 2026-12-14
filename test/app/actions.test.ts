@@ -86,6 +86,15 @@ describe("amending a sealed clause", () => {
     });
   });
 
+  it("refuses an amendment that changes nothing", async () => {
+    const { store, events } = await setUp();
+    expect(await amendClause(store, "APP-1", { conditions: [scope], reason: "Just checking", by: "owner-1", now: at })).toEqual({
+      ok: false,
+      problems: ["Nothing changed; edit a condition first"],
+    });
+    expect(events.get("APP-1~1")).toHaveLength(1);
+  });
+
   it("refuses on an epic with no sealed clause", async () => {
     const { store } = memoryStore();
     expect(await amendClause(store, "APP-9", { conditions: [raised], reason: "x", by: "owner-1", now: at })).toEqual({ ok: false, problems: ["This epic has no sealed exit clause"] });
