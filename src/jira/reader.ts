@@ -10,7 +10,8 @@ export type JiraRequest =
   | { readonly op: "search"; readonly jql: string; readonly fields: readonly string[]; readonly nextPageToken?: string }
   | { readonly op: "issue"; readonly key: string; readonly fields: readonly string[] }
   | { readonly op: "changelog"; readonly key: string; readonly startAt: number }
-  | { readonly op: "fields" };
+  | { readonly op: "fields" }
+  | { readonly op: "comment"; readonly key: string; readonly body: unknown };
 
 export interface JiraResponse {
   readonly status: number;

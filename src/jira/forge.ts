@@ -37,6 +37,8 @@ function send(requestJira: ReturnType<typeof asApp>["requestJira"], request: Jir
       );
     case "fields":
       return requestJira(route`/rest/api/3/field`, { headers: JSON_HEADERS });
+    case "comment":
+      return requestJira(route`/rest/api/3/issue/${request.key}/comment`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ body: request.body }) });
   }
 }
 
@@ -48,4 +50,14 @@ function parse(text: string): unknown {
   } catch {
     return text;
   }
+}
+
+/** Post an epic comment as the app; returns the comment's id. */
+export function commentAsApp(): (epicKey: string, body: unknown) => Promise<string> {
+  const call = jiraAs("app");
+  return async (epicKey, body) => {
+    const response = await call({ op: "comment", key: epicKey, body });
+    if (response.status < 200 || response.status >= 300) throw new Error(`Jira refused the comment on ${epicKey} (${response.status})`);
+    return String((response.body as { id?: unknown } | null)?.id ?? "");
+  };
 }

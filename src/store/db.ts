@@ -49,6 +49,19 @@ const MIGRATIONS: ReadonlyArray<readonly [name: string, statement: string]> = [
       PRIMARY KEY (clause_id, check_day)
     )`,
   ],
+  [
+    "v005_create_notice",
+    `CREATE TABLE IF NOT EXISTS notice (
+      clause_id VARCHAR(80) NOT NULL,
+      condition_id VARCHAR(32) NOT NULL,
+      crossing INT NOT NULL,
+      kind VARCHAR(16) NOT NULL,
+      comment_id VARCHAR(32) NULL,
+      claimed_at VARCHAR(32) NOT NULL,
+      posted_at VARCHAR(32) NULL,
+      PRIMARY KEY (clause_id, condition_id, crossing, kind)
+    )`,
+  ],
 ];
 
 let ready: Promise<void> | undefined;

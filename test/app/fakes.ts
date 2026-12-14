@@ -1,4 +1,5 @@
 /** Test doubles for the services: an in-memory store and a Jira reader answering from a map. */
+import type { Notice } from "../../src/app/notices";
 import type { ClauseStore } from "../../src/app/store";
 import type { Condition, MeasuredCondition } from "../../src/domain/condition";
 import type { CheckResult, ClauseEvent, StoredFiring } from "../../src/domain/history";
@@ -9,6 +10,8 @@ export function memoryStore(drafts: Record<string, readonly Condition[]> = {}) {
   const events = new Map<string, ClauseEvent[]>();
   const firings = new Map<string, StoredFiring[]>();
   const checks = new Map<string, CheckResult[]>();
+  const notices = new Map<string, { claimedAt: string; postedAt?: string; commentId?: string }>();
+  const noticeKey = (clauseId: string, n: Notice) => `${clauseId}|${n.conditionId}|${n.crossing}|${n.kind}`;
 
   const store: ClauseStore = {
     async loadDraft(epicKey) {
@@ -40,8 +43,18 @@ export function memoryStore(drafts: Record<string, readonly Condition[]> = {}) {
     async openClauseIds() {
       return [...events.entries()].filter(([, e]) => !e.some((x) => x.kind === "stop")).map(([id]) => id);
     },
+    async claimNotice(clauseId, notice, now, staleBefore) {
+      const held = notices.get(noticeKey(clauseId, notice));
+      if (held !== undefined && (held.postedAt !== undefined || held.claimedAt >= staleBefore)) return false;
+      notices.set(noticeKey(clauseId, notice), { claimedAt: now });
+      return true;
+    },
+    async markNoticePosted(clauseId, notice, commentId, now) {
+      const held = notices.get(noticeKey(clauseId, notice));
+      if (held !== undefined) notices.set(noticeKey(clauseId, notice), { ...held, postedAt: now, commentId });
+    },
   };
-  return { store, drafts, events, firings, checks };
+  return { store, drafts, events, firings, checks, notices };
 }
 
 /** Each condition answers with the measurement in `values`, or is unmeasured when its value is a reason string. */

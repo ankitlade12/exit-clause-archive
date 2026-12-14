@@ -18,6 +18,8 @@ function describeRequest(r: JiraRequest): string {
       return `changelog ${r.key} @${r.startAt}`;
     case "fields":
       return "fields";
+    case "comment":
+      return `comment ${r.key}`;
   }
 }
 

@@ -1,4 +1,4 @@
-/** The Forge SQL clause store. Insert-only, except one check result per clause per check day (ADR 0008). */
+/** The Forge SQL clause store. Insert-only, except one check result per clause per check day and a notice's claim and post (ADR 0008). */
 import { epicKeyOf, type ClauseStore } from "../app/store";
 import type { AnswerKind } from "../domain/clause";
 import type { Condition } from "../domain/condition";
@@ -106,6 +106,33 @@ export const sqlClauseStore: ClauseStore = {
        WHERE e.seq = 1 AND NOT EXISTS (SELECT 1 FROM clause_event s WHERE s.clause_id = e.clause_id AND s.kind = 'stop')`,
     );
     return rows.map((r) => r.clause_id);
+  },
+
+  async claimNotice(clauseId, notice, now, staleBefore) {
+    const key = [clauseId, notice.conditionId, notice.crossing, notice.kind] as const;
+    const claimed = await write("INSERT IGNORE INTO notice (clause_id, condition_id, crossing, kind, claimed_at) VALUES (?, ?, ?, ?, ?)", ...key, now);
+    if (claimed === 1) return true;
+    // A claim whose post never happened: take it over, and only one taker wins the update.
+    const retaken = await write(
+      `UPDATE notice SET claimed_at = ?
+       WHERE clause_id = ? AND condition_id = ? AND crossing = ? AND kind = ? AND posted_at IS NULL AND claimed_at < ?`,
+      now,
+      ...key,
+      staleBefore,
+    );
+    return retaken === 1;
+  },
+
+  async markNoticePosted(clauseId, notice, commentId, now) {
+    await write(
+      "UPDATE notice SET comment_id = ?, posted_at = ? WHERE clause_id = ? AND condition_id = ? AND crossing = ? AND kind = ?",
+      commentId,
+      now,
+      clauseId,
+      notice.conditionId,
+      notice.crossing,
+      notice.kind,
+    );
   },
 };
 

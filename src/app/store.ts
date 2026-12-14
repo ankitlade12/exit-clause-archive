@@ -1,6 +1,7 @@
 /** What the services need from storage. The Forge SQL store implements it; tests use an in-memory one. */
 import type { Condition } from "../domain/condition";
 import type { CheckResult, ClauseEvent, ClauseHistory, StoredFiring } from "../domain/history";
+import type { Notice } from "./notices";
 
 export interface ClauseStore {
   loadDraft(epicKey: string): Promise<readonly Condition[]>;
@@ -15,6 +16,9 @@ export interface ClauseStore {
   saveCheck(clauseId: string, check: CheckResult): Promise<void>;
   /** Clauses sealed and not stopped, for the daily check. */
   openClauseIds(): Promise<string[]>;
+  /** True when this call claimed the notice: never claimed, or claimed before `staleBefore` and never posted. */
+  claimNotice(clauseId: string, notice: Notice, now: string, staleBefore: string): Promise<boolean>;
+  markNoticePosted(clauseId: string, notice: Notice, commentId: string, now: string): Promise<void>;
 }
 
 /** The epic a clause belongs to: the part of its id before the last `~`. */
