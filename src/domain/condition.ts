@@ -52,7 +52,8 @@ export interface MeasurementByType {
   readonly scopeGrowth: { readonly childCount: number };
   readonly dateChurn: { readonly dueDateChanges: readonly DueDateChange[] };
   readonly blockerAge: { readonly openBlockers: readonly OpenBlocker[] };
-  readonly customCount: { readonly count: number; readonly sampleKeys: readonly string[] };
+  /** The count only: a review never lists issue keys the viewer may not be allowed to see. */
+  readonly customCount: { readonly count: number };
   readonly forecastSlip: {
     readonly weeklyThroughput: readonly number[];
     readonly remainingCount: number;

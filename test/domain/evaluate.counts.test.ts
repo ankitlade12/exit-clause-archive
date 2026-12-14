@@ -62,7 +62,7 @@ describe("custom count", () => {
     evaluate({
       id: "c4", type: "customCount", jql: "project = APP AND labels = escalation", threshold: 5,
       baseline: { childCount: 10, sealedAt },
-      measurement: { count: n, sampleKeys: ["APP-1", "APP-2"] },
+      measurement: { count: n },
       now,
     });
 
@@ -72,5 +72,9 @@ describe("custom count", () => {
 
   it("is near at 4 of 5", () => {
     expect(count(4).state).toBe("near");
+  });
+
+  it("keeps the query and the count as evidence, never issue keys the viewer may not be allowed to see", () => {
+    expect(count(5).evidence).toStrictEqual({ jql: "project = APP AND labels = escalation", count: 5, threshold: 5 });
   });
 });

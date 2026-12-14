@@ -109,13 +109,8 @@ export function evaluate(input: EvaluationInput): Reading {
       });
     }
     case "customCount": {
-      const { count, sampleKeys } = input.measurement;
-      return reading(input.id, stateFor(input, count), count, input.threshold, {
-        jql: input.jql,
-        count,
-        sampleKeys,
-        threshold: input.threshold,
-      });
+      const { count } = input.measurement;
+      return reading(input.id, stateFor(input, count), count, input.threshold, { jql: input.jql, count, threshold: input.threshold });
     }
     case "forecastSlip":
       return evaluateForecastSlip(input, baseline, now);
