@@ -545,6 +545,11 @@ function Panel() {
   const drafting = clause === null || clause.status === "stopped";
   return (
     <Stack space="space.300">
+      {panel.sample !== null && (
+        <SectionMessage appearance="information" title={`Sample epic: day ${panel.sample.day}, ${panel.sample.date}`}>
+          <Text>This epic runs on the sample clock. Move the clock forward on the Exit Clause page, in the Sample data tab.</Text>
+        </SectionMessage>
+      )}
       {clause !== null && <SealedView clause={clause} checking={checking} onCheck={checkNow} onChange={setPanel} />}
       {checkError !== undefined && (
         <SectionMessage appearance="error">

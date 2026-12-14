@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { advanceSample, loadSample, sampleReaderFor, type SampleDeps } from "../../src/app/sample";
+import { advanceSample, loadSample, sampleReaderFor, sampleSummary, type SampleDeps } from "../../src/app/sample";
 import { memoryStore } from "./fakes";
 import { memorySamples, sampleWorld } from "./sampleWorld";
 
@@ -70,4 +70,33 @@ it("keeps the issues a partly failed bulk create made, so loading again creates 
   await expect(loadSample(deps, { projectKey: "SAM", owner: "judge-1" })).rejects.toThrow("Jira created 5 of 20 sample issues: Summary is too long.");
   await loadSample(deps, { projectKey: "SAM", owner: "judge-1" });
   expect([...world.issues.values()].filter((i) => i.parent === state()?.epics.checkout)).toHaveLength(20);
+});
+
+it("summarises the sample for the page: the sample day and date, the epics, and whether the story is complete", () => {
+  const state = {
+    projectKey: "SAM",
+    owner: "judge-1",
+    loadedAt: "2027-01-04T10:00:00.000Z",
+    offsetDays: 8,
+    epics: { checkout: "SAM-1", search: "SAM-2", export: "SAM-3", mobile: "SAM-4" },
+    children: {},
+    blockers: [],
+    added: {},
+    resolved: [],
+    stepsDone: [1, 8],
+    deleted: [],
+  };
+  expect(sampleSummary(state, new Date("2027-01-04T10:05:00.000Z"))).toEqual({
+    projectKey: "SAM",
+    day: 8,
+    date: "2027-01-12",
+    complete: false,
+    epics: [
+      { id: "checkout", summary: "Checkout redesign", key: "SAM-1", team: "Payments", sealedByLoader: true },
+      { id: "search", summary: "Search relevance", key: "SAM-2", team: "Search", sealedByLoader: true },
+      { id: "export", summary: "Data export", key: "SAM-3", team: "Platform", sealedByLoader: true },
+      { id: "mobile", summary: "Mobile onboarding", key: "SAM-4", team: "Growth", sealedByLoader: false },
+    ],
+  });
+  expect(sampleSummary({ ...state, offsetDays: 21 }, new Date("2027-01-04T10:05:00.000Z")).complete).toBe(true);
 });

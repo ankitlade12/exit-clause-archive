@@ -131,7 +131,7 @@ Two fresh-context EGM reviewers (design, implementation readiness) found the spe
    - ~~`answer(...)` table~~ (changed 2026-12-14 while building): an answer is a clause event of kind `continue`, `change` or `stop`, with the firing id, reason and look-again level in `body`. Every owner action on a clause then takes the next seq, so any two racing actions (two answers, or an answer and an amendment) collide, and one is refused with "This clause changed elsewhere; reload".
    - `notice(clause_id, condition_id, crossing, kind, comment_id, claimed_at, posted_at)` with key (clause_id, condition_id, crossing, kind).
    - `draft(epic_key, conditions, updated_by, updated_at)` keyed by epic_key.
-   - `sample_state(id, clock_offset_days, step, project_key, created_keys, throughput)`, a single row.
+   - `sample_state(id, state)`, a single row whose JSON holds the project, the Owner, the load time, the clock offset, every created key, and the story steps done (changed 2026-12-14 while building: one JSON row is enough for a single-writer record). `sample_job(id, kind, started_at, error)` is the one job slot: a job is claimed before it is queued, so two clicks cannot run two jobs. The throughput history is a constant in code, not a stored column.
    - Exceptions to insert-only: draft (upsert), check_result (same-day replace), sample_state (clock and step), and the sample purge. A stop is one answer row; the settling of other open firings is derived when the clause is loaded.
    - An amendment is one insert at seq = max + 1. A key conflict returns "This clause changed elsewhere; reload".
 4. **Ledger and storage gate.**

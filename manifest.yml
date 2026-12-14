@@ -10,7 +10,7 @@ modules:
         issueType: Epic
   jira:globalPage:
     - key: exit-clause-ledger
-      resource: ledger
+      resource: global
       resolver:
         function: resolver
       render: native
@@ -19,9 +19,18 @@ modules:
     - key: daily-check
       function: daily-check
       interval: day
+  consumer:
+    - key: sample-jobs-consumer
+      queue: sample-jobs
+      resolver:
+        function: sample-worker
+        method: run-sample-job
   function:
     - key: resolver
       handler: index.resolver
+    - key: sample-worker
+      handler: index.sampleWorker
+      timeoutSeconds: 900
     - key: daily-check
       handler: index.dailyCheck
       timeoutSeconds: 900
@@ -31,8 +40,8 @@ modules:
 resources:
   - key: panel
     path: src/frontend/panel.tsx
-  - key: ledger
-    path: src/frontend/ledger.tsx
+  - key: global
+    path: src/frontend/global.tsx
 permissions:
   scopes:
     - read:jira-work

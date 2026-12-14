@@ -131,6 +131,30 @@ export function sampleReaderFor(
   };
 }
 
+export interface SampleSummary {
+  readonly projectKey: string;
+  /** Days the sample clock is ahead of real time. */
+  readonly day: number;
+  /** Today's date on the sample clock. */
+  readonly date: string;
+  /** The story has played all its weeks; the clock stops. */
+  readonly complete: boolean;
+  readonly epics: ReadonlyArray<{ readonly id: SampleEpicId; readonly summary: string; readonly key: string; readonly team: string; readonly sealedByLoader: boolean }>;
+}
+
+export function sampleSummary(state: SampleState, realNow: Date): SampleSummary {
+  return {
+    projectKey: state.projectKey,
+    day: state.offsetDays,
+    date: new Date(realNow.getTime() + state.offsetDays * DAY_MS).toISOString().slice(0, 10),
+    complete: state.offsetDays >= STORY_DAYS,
+    epics: SAMPLE_EPICS.flatMap((e) => {
+      const key = state.epics[e.id];
+      return key === undefined ? [] : [{ id: e.id, summary: e.summary, key, team: e.team, sealedByLoader: e.sealed }];
+    }),
+  };
+}
+
 function chunks<T>(items: readonly T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
 }

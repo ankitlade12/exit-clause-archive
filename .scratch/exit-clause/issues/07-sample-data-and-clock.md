@@ -10,3 +10,7 @@
 - [ ] Judge flow from install to an answered Firing fits in ten minutes
 - [ ] Load, remove, load works and leaves no sample issues or rows
 - [ ] Works on a fresh second site, not only the demo site
+
+## Comments
+
+- 2026-12-14: Code complete and tested end to end against a simulated Jira: load (labelled epics, children, a blocker, three sealed clauses owned by the judge), advance a day or a week (story steps, one measurement per segment, daily results), remove (issues, rows, state), and retries that do nothing twice. Waiting on deploy for: the Blocks link direction, team-managed project permissions for the app user, bulk create and transitions on a real workflow, and the 10-minute judge flow.

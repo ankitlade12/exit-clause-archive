@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import ForgeReconciler, { DynamicTable, EmptyState, Heading, SectionMessage, Stack, Text } from "@forge/react";
+import ForgeReconciler, { DynamicTable, EmptyState, Heading, SectionMessage, Stack, Tab, TabList, TabPanel, Tabs, Text } from "@forge/react";
 import { call } from "./call";
+import { SampleData } from "./sample";
 import type { LedgerView } from "../app/ledger";
 import type { LedgerRow } from "../domain/clause";
 
@@ -74,7 +75,7 @@ function Ledger() {
       {view.clauses === 0 ? (
         <EmptyState
           header="No sealed exit clauses yet"
-          description="Open any epic, write an exit clause in its Exit Clause panel and seal it. Its conditions are checked every day, and the first firing shows here."
+          description="Open any epic, write an exit clause in its Exit Clause panel and seal it; its conditions are checked every day, and the first firing shows here. To see the whole loop in minutes, load the sample data from the Sample data tab."
         />
       ) : (
         <Stack space="space.400">
@@ -97,8 +98,25 @@ function Ledger() {
   );
 }
 
+function GlobalPage() {
+  return (
+    <Tabs id="exit-clause-tabs">
+      <TabList>
+        <Tab>Ledger</Tab>
+        <Tab>Sample data</Tab>
+      </TabList>
+      <TabPanel>
+        <Ledger />
+      </TabPanel>
+      <TabPanel>
+        <SampleData />
+      </TabPanel>
+    </Tabs>
+  );
+}
+
 ForgeReconciler.render(
   <React.StrictMode>
-    <Ledger />
+    <GlobalPage />
   </React.StrictMode>,
 );

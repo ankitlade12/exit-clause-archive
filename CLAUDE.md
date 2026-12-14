@@ -7,7 +7,7 @@ A Forge app for Jira, built solo for Atlassian Codegeist 2026 (submission deadli
 
 ## Gotchas
 
-- The `forge` on PATH is Foundry, an Ethereum toolkit. Run Atlassian's Forge CLI through the project's own install (`npx forge …` from the repo root).
+- The `forge` on PATH is Foundry, an Ethereum toolkit, and the shell's default Node (25) is one the Forge CLI refuses. Run Atlassian's Forge CLI through the project's own install under the pinned Node: `mise exec -- npx forge …` from the repo root. Usage analytics are set off (`forge settings set usage-analytics false`).
 
 ## Agent skills
 

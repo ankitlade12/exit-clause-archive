@@ -66,6 +66,8 @@ export interface PanelState {
   /** The epic's newest clause, sealed or stopped; null before the first seal. */
   readonly clause: ClauseView | null;
   readonly draft: readonly Condition[];
+  /** Set on a sample epic: its clause runs on the sample clock. */
+  readonly sample: { readonly day: number; readonly date: string } | null;
 }
 
 /** `now` is the clause's own clock; `viewer` is the account looking at the panel. */
