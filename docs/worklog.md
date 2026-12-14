@@ -1,0 +1,24 @@
+# Work log
+
+Actions taken on Exit Clause and the reason for each, newest last. Kept per UB Mode's "Keep a Log".
+
+## 2026-12-14
+
+- Read the PRD PDF (9 pages) and transcribed it to `docs/prd.md`. Reason: the PDF could not be rendered here, and agents and reviewers need a text copy.
+- Initialized a local git repo (branch `main`, no remote, no commits). Reason: the engineering skills need a repo; nothing is published.
+- Found that `forge` on PATH is Foundry (Ethereum), and that Atlassian's `@forge/cli` is not installed. Node is 25.2.1 (not LTS); `mise` is available to pin a supported version per project. Reason: these block deploys, so they need fixing before the first Forge spike.
+- Checked UB Mode's quality tools: Crapper, Dryer and Mutator are not installed. Their gates are not claimed.
+- Confirmed Claude Code 2.1.346, which is new enough for EGM's isolated Goldfish reviewers (`omitClaudeMd` needs 2.1.271+).
+- Ran `setup-matt-pocock-skills`. The user chose local-markdown tickets, `CLAUDE.md`, and the default triage labels; single-context domain docs. Wrote `CLAUDE.md` and `docs/agents/{issue-tracker,triage-labels,domain}.md` from the skill's templates.
+- Started three background research agents (fresh context, primary sources): Codegeist 2026 rules, Resources tab and name check → `docs/research/codegeist-2026-rules.md`; Rovo, Teamwork Graph and MCP → `docs/research/forge-rovo-graph.md`; Forge storage, triggers, UI modules, Jira REST, CLI and distribution → `docs/research/forge-platform.md`. Reason: the PRD's rules and open questions must be checked against sources, not memory.
+- User accepted all 15 round-1 recommendations ("go ahead and start") and asked for medium effort and fewer tokens; saved as a memory. Wrote `GLOSSARY.md` and ADRs 0001-0005 (firings once per crossing; code decides, agent drafts; moved goalpost means loosening; sample clock; UI Kit).
+- Pinned Node 24.24.0 with `mise` (`@forge/cli` 16.1.0 needs Node ^22.23.4 or ^24.22.1; Node 25 is unsupported). Installed `@forge/cli`, TypeScript and Vitest locally; the CLI runs as `npx forge`.
+- Built the domain core test-first (40 tests, typecheck clean): evaluator for scope growth, date churn, blocker age, custom count and forecast slip (seeded 2,000-trial Monte Carlo, 85th percentile, two late days in a row); clause lifecycle (draft and validation, seal, firings once per crossing, answers and stop, ignored after five working days, late answers, amendments with moved-goalpost classification, team ledger); weekly throughput grouping. Deviation: the throughput test and code were written in one step, without first watching the test fail.
+- Goal health, storage, Forge manifest and Rovo actions wait for the research notes.
+- Rules research landed (`docs/research/codegeist-2026-rules.md`): install link must come from a production deploy with "Sharing", Jira only, no license; app must work as shown in the video; one free Rovo demo site per developer via `forge site provision`; name "Exit Clause" is free; similar Codegeist entries exist ("Decision Tripwire", "Prereg").
+- Rovo/Graph research landed: Teamwork Graph is user-only, so goal health is dropped (ADR 0006); no backend agent calls and unreliable non-GET actions (FRGE-1601), so the agent works on request with a form fallback (ADR 0007).
+- Platform research landed: Forge SQL insert-only (ADR 0008); blocker age reverts to the blocking issue's age (Jira has no link time); sample throughput is stored because Jira cannot backdate resolutions (ADR 0004 amended); ignored is now derived from the deadline; ledger moves to a global page.
+- Wrote the spec (`.scratch/exit-clause/spec.md`) and 11 tickets; launched two EGM Goldfish reviewers (design, implementation readiness) instead of seven, to save tokens.
+- Ticket 01 code: manifest, lazy SQL migrations, draft store, resolvers, condition parser (shared by form and agent), `describeCondition`, epic panel draft UI. Wrote `PRODUCT.md` from the PRD for Impeccable (awaiting the user's approval). `forge lint` needs `forge login`, so deploy verification waits for the user.
+- Both EGM Goldfish reviews returned "not ready" (readiness: 4 blockers, 5 majors; design: 1 blocker, 8 majors). All findings checked and accepted; resolutions written as a spec addendum (items 1-15). The domain now has firing crossings keyed for race safety, unmeasured readings, look-again levels on continue/change (ADR 0001 amended), a forecast history rule (4 of 12 weeks), and a per-clause clock in the ledger. Threshold comparisons live in one table in the evaluator (`wouldFire`). Sample data no longer creates a project, so no `manage:jira-configuration` scope. ADR 0008 amended: in-memory ledger, insert-only exceptions named, KVS fallback go/no-go 2026-12-16. 52 tests pass; typecheck clean.
+- A test edit briefly duplicated a test into three describe blocks; caught by the run and fixed.

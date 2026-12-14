@@ -1,0 +1,28 @@
+modules:
+  jira:issuePanel:
+    - key: exit-clause-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: Exit Clause
+      displayConditions:
+        issueType: Epic
+  function:
+    - key: resolver
+      handler: index.resolver
+  sql:
+    - key: main
+      engine: mysql
+resources:
+  - key: panel
+    path: src/frontend/panel.tsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+app:
+  # Replaced by `npx forge register` on first deploy.
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs24.x
