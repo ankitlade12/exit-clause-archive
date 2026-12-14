@@ -32,7 +32,10 @@ export interface EpicFacts {
 }
 
 export interface JiraReader {
-  measure(epicKey: string, condition: Condition, at: { now: Date; priorDayWasLate: boolean }): Promise<Measured>;
+  /** `now` is the clause's own clock; it sets the throughput window. */
+  measure(epicKey: string, condition: Condition, now: Date): Promise<Measured>;
+  /** An exact count of the query's results. */
+  count(jql: string): Promise<number>;
   epic(epicKey: string): Promise<EpicFacts>;
   childCount(epicKey: string): Promise<number>;
   throughput(epicKey: string, now: Date): Promise<number[]>;
@@ -169,7 +172,7 @@ export function jiraReader(call: JiraCall, options: { throughput?: readonly numb
     return weeklyThroughput(resolved.map((i) => jiraTime(String(i.fields?.["resolutiondate"]))), now);
   }
 
-  async function measured(epicKey: string, condition: Condition, at: { now: Date; priorDayWasLate: boolean }): Promise<MeasuredCondition> {
+  async function measured(epicKey: string, condition: Condition, now: Date): Promise<MeasuredCondition> {
     switch (condition.type) {
       case "scopeGrowth":
         return { ...condition, measurement: { childCount: (await children(epicKey)).length } };
@@ -182,19 +185,15 @@ export function jiraReader(call: JiraCall, options: { throughput?: readonly numb
       case "forecastSlip":
         return {
           ...condition,
-          measurement: {
-            remainingCount: (await openChildren(epicKey)).length,
-            weeklyThroughput: await throughput(epicKey, at.now),
-            priorDayWasLate: at.priorDayWasLate,
-          },
+          measurement: { remainingCount: (await openChildren(epicKey)).length, weeklyThroughput: await throughput(epicKey, now) },
         };
     }
   }
 
   return {
-    async measure(epicKey, condition, at) {
+    async measure(epicKey, condition, now) {
       try {
-        return { ok: true, condition: await measured(epicKey, condition, at) };
+        return { ok: true, condition: await measured(epicKey, condition, now) };
       } catch (error) {
         if (!(error instanceof Unmeasurable)) console.error(`Measuring ${condition.id} on ${epicKey} failed`, error);
         const reason = error instanceof Unmeasurable ? error.message : "The app could not reach Jira; the next check will retry";
@@ -217,6 +216,10 @@ export function jiraReader(call: JiraCall, options: { throughput?: readonly numb
 
     async childCount(epicKey) {
       return (await children(epicKey)).length;
+    },
+
+    async count(jql) {
+      return (await search(jql)).length;
     },
 
     throughput,

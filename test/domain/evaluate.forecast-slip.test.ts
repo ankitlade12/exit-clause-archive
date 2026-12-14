@@ -14,11 +14,8 @@ function forecast(opts: {
     id: "c5",
     type: "forecastSlip",
     targetDate: opts.targetDate,
-    measurement: {
-      weeklyThroughput: opts.weeklyThroughput,
-      remainingCount: opts.remaining,
-      priorDayWasLate: opts.priorDayWasLate ?? false,
-    },
+    measurement: { weeklyThroughput: opts.weeklyThroughput, remainingCount: opts.remaining },
+    priorDayWasLate: opts.priorDayWasLate ?? false,
     baseline,
     now,
   });

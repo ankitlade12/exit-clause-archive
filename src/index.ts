@@ -77,9 +77,8 @@ resolver.define("saveDraft", async ({ payload, context }) => {
   if (parsed.problems.length > 0) return { ok: false, problems: parsed.problems };
   // A custom query must run as the person who writes it, so the app's wider view cannot count issues they cannot see.
   const asUser = jiraReader(jiraAs("user"));
-  const at = { now: new Date(), priorDayWasLate: false };
   const refused = await Promise.all(
-    parsed.conditions.filter((c) => c.type === "customCount").map((c) => asUser.measure(extension.issue.key, c, at)),
+    parsed.conditions.filter((c) => c.type === "customCount").map((c) => asUser.measure(extension.issue.key, c, new Date())),
   );
   const problems = refused.flatMap((m) => (m.ok ? [] : [`Your query does not run as you: ${m.reason}`]));
   if (problems.length > 0) return { ok: false, problems };

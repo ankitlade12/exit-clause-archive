@@ -41,12 +41,11 @@ export async function sealClause(deps: SealDeps, request: SealRequest): Promise<
 
   try {
     const drafted = draft(epicKey, conditions);
-    const at = { now: clauseNow, priorDayWasLate: false };
     const [facts, childCount, measured, asOwner] = await Promise.all([
       reader.epic(epicKey),
       reader.childCount(epicKey),
-      Promise.all(conditions.map((c) => reader.measure(epicKey, c, at))),
-      Promise.all(conditions.filter((c) => c.type === "customCount").map((c) => userReader.measure(epicKey, c, at))),
+      Promise.all(conditions.map((c) => reader.measure(epicKey, c, clauseNow))),
+      Promise.all(conditions.filter((c) => c.type === "customCount").map((c) => userReader.measure(epicKey, c, clauseNow))),
     ]);
     const label = (id: string) => {
       const condition = conditions.find((c) => c.id === id);
@@ -69,7 +68,7 @@ export async function sealClause(deps: SealDeps, request: SealRequest): Promise<
     const clauseId = `${epicKey}~${ids.length + 1}`;
     const event: SealEvent = { kind: "seal", seq: 1, at: sealedAt, by, epicKey, projectKey: facts.projectKey, team: facts.team, conditions, baseline };
     // A second click loses this race and the first seal stands, so both clicks get the same answer.
-    if (await store.appendEvent(clauseId, event)) await storeCheck(store, clauseId, clause, measured, clauseNow);
+    if (await store.appendEvent(clauseId, event)) await storeCheck(store, clauseId, clause, measured, clauseNow, []);
     return { ok: true, clauseId };
   } catch (error) {
     if (error instanceof ClauseRuleError) return refuse(error.message);

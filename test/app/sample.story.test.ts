@@ -31,7 +31,7 @@ const sealed = SAMPLE_EPICS.filter((e) => e.sealed);
 
 function reader(epic: SampleEpicId): JiraReader {
   const s = state.get(epic)!;
-  const measured = (condition: Parameters<JiraReader["measure"]>[1], priorDayWasLate: boolean): MeasuredCondition => {
+  const measured = (condition: Parameters<JiraReader["measure"]>[1]): MeasuredCondition => {
     switch (condition.type) {
       case "scopeGrowth":
         return { ...condition, measurement: { childCount: s.children } };
@@ -42,11 +42,12 @@ function reader(epic: SampleEpicId): JiraReader {
       case "customCount":
         return { ...condition, measurement: { count: s.escalated } };
       case "forecastSlip":
-        return { ...condition, measurement: { remainingCount: s.open, weeklyThroughput: SAMPLE_THROUGHPUT, priorDayWasLate } };
+        return { ...condition, measurement: { remainingCount: s.open, weeklyThroughput: SAMPLE_THROUGHPUT } };
     }
   };
   return {
-    measure: async (_key, condition, at) => ({ ok: true, condition: measured(condition, at.priorDayWasLate) }),
+    measure: async (_key, condition) => ({ ok: true, condition: measured(condition) }),
+    count: async () => 0,
     epic: async () => ({ projectKey: "SAM", team: "", dueDate: sampleDueDate(loadDay) }),
     childCount: async () => s.children,
     throughput: async () => [...SAMPLE_THROUGHPUT],

@@ -36,7 +36,12 @@ export function unmeasured(conditionId: string, reason: string): Reading {
   return { conditionId, state: "unmeasured", value: "", progress: 0, evidence: { reason } };
 }
 
-export type EvaluationInput = MeasuredCondition & { readonly baseline: Baseline; readonly now: Date };
+export type EvaluationInput = MeasuredCondition & {
+  readonly baseline: Baseline;
+  readonly now: Date;
+  /** Forecast slip only: whether the newest reading from an earlier check day was late. From reading history, not Jira. */
+  readonly priorDayWasLate?: boolean;
+};
 
 const NEAR_FROM = 0.75;
 const DAY_MS = 86_400_000;
@@ -127,11 +132,12 @@ function isoDay(ms: number): string {
 }
 
 function evaluateForecastSlip(
-  input: Extract<MeasuredCondition, { type: "forecastSlip" }>,
+  input: Extract<MeasuredCondition, { type: "forecastSlip" }> & { readonly priorDayWasLate?: boolean },
   baseline: Baseline,
   now: Date,
 ): Reading {
-  const { weeklyThroughput, remainingCount, priorDayWasLate } = input.measurement;
+  const { weeklyThroughput, remainingCount } = input.measurement;
+  const priorDayWasLate = input.priorDayWasLate ?? false;
   const seed = seedFrom(`${input.id}|${isoDay(now.getTime())}`);
   const { weeks, capped } = forecastFinish(weeklyThroughput, remainingCount, seed);
   const forecastDate = isoDay(now.getTime() + weeks * 7 * DAY_MS);

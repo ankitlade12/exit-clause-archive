@@ -63,12 +63,12 @@ export function memoryStore(drafts: Record<string, readonly Condition[]> = {}) {
 /** Each condition answers with the measurement in `values`, or is unmeasured when its value is a reason string. */
 export function fakeReader(values: Map<string, object | string>): JiraReader {
   return {
-    async measure(_epicKey, condition, at) {
+    async measure(_epicKey, condition) {
       const value = values.get(condition.id);
       if (value === undefined || typeof value === "string") return { ok: false, conditionId: condition.id, reason: value ?? "not set" };
-      const measurement = condition.type === "forecastSlip" ? { ...value, priorDayWasLate: at.priorDayWasLate } : value;
-      return { ok: true, condition: { ...condition, measurement } as MeasuredCondition };
+      return { ok: true, condition: { ...condition, measurement: value } as MeasuredCondition };
     },
+    count: async () => 0,
     epic: async () => ({ projectKey: "APP", team: "Payments", dueDate: "2027-01-10" }),
     childCount: async () => 20,
     throughput: async () => Array(12).fill(2),

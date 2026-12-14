@@ -57,8 +57,6 @@ export interface MeasurementByType {
   readonly forecastSlip: {
     readonly weeklyThroughput: readonly number[];
     readonly remainingCount: number;
-    /** Whether the latest reading from an earlier day was late. Comes from reading history, not Jira. */
-    readonly priorDayWasLate: boolean;
   };
 }
 

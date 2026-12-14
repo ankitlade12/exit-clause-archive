@@ -37,7 +37,7 @@ function fakeJira(responses: Record<string, JiraResponse>): { call: JiraCall; ma
 
 const issue = (key: string, fields: Record<string, unknown> = {}) => ({ id: key.replace(/\D/g, ""), key, fields });
 const now = new Date("2026-12-14T12:00:00.000Z");
-const at = { now, priorDayWasLate: false };
+const at = now;
 
 const CHILDREN = 'search parent = "APP-1"';
 const OPEN_CHILDREN = 'search parent = "APP-1" AND statusCategory != Done';
@@ -169,7 +169,7 @@ describe("forecast slip", () => {
     );
     expect(measured).toMatchObject({
       ok: true,
-      condition: { measurement: { remainingCount: 2, priorDayWasLate: false, weeklyThroughput: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] } },
+      condition: { measurement: { remainingCount: 2, weeklyThroughput: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] } },
     });
   });
 

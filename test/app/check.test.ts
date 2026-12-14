@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkAll, checkClause } from "../../src/app/check";
+import { checkAll, checkClause, checkDays } from "../../src/app/check";
 import type { Condition } from "../../src/domain/condition";
 import type { ClauseEvent } from "../../src/domain/history";
 import type { JiraReader } from "../../src/jira/reader";
@@ -80,6 +80,31 @@ describe("checking a sealed clause", () => {
     await store.appendEvent("APP-1~1", { kind: "stop", seq: 2, at: day(3).toISOString(), by: "owner-1", firingId: "c1#1", reason: "Not worth it" });
     expect((await checkClause(deps, "APP-1~1", day(4))).checked).toBe(false);
     expect(checks.get("APP-1~1")?.map((c) => c.checkDay)).toEqual(["2026-12-02"]);
+  });
+});
+
+describe("checking several days on one measurement (advancing the sample clock)", () => {
+  it("measures Jira once and stores one result per day, so a forecast late every day fires on the second", async () => {
+    const { deps, values, checks } = await setUp();
+    let measured = 0;
+    const counting = { ...deps, readerFor: () => {
+      const reader = fakeReader(values);
+      return { ...reader, measure: (...args: Parameters<typeof reader.measure>) => (measured++, reader.measure(...args)) };
+    } };
+    values.set("c2", { weeklyThroughput: Array(12).fill(2), remainingCount: 400 });
+    const outcomes = await checkDays(counting, "APP-1~1", [day(2), day(3), day(4)]);
+    expect(measured).toBe(2);
+    expect(outcomes.map((o) => o.fired)).toEqual([[], ["c2#1"], []]);
+    expect(checks.get("APP-1~1")?.map((c) => c.checkDay)).toEqual(["2026-12-02", "2026-12-03", "2026-12-04"]);
+  });
+
+  it("stops at a stop answered part-way through", async () => {
+    const { deps, values, store } = await setUp();
+    values.set("c1", { childCount: 28 });
+    await checkClause(deps, "APP-1~1", day(2));
+    const stopping = { ...deps, readerFor: () => fakeReader(values) };
+    await store.appendEvent("APP-1~1", { kind: "stop", seq: 2, at: day(2, "10:00").toISOString(), by: "owner-1", firingId: "c1#1", reason: "Stop" });
+    expect((await checkDays(stopping, "APP-1~1", [day(3), day(4)])).map((o) => o.checked)).toEqual([false]);
   });
 });
 
