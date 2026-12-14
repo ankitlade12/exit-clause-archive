@@ -12,6 +12,7 @@ const sealEvent: ClauseEvent = {
   at: "2026-12-01T09:00:00.000Z",
   by: "owner-1",
   epicKey: "APP-1",
+  projectKey: "APP",
   team: "Payments",
   conditions: [scope, churn],
   baseline: { childCount: 20, sealedAt: "2026-12-01T09:00:00.000Z" },
@@ -48,6 +49,10 @@ describe("restoring a sealed clause from its history", () => {
       }),
     );
     expect(clause.lastStates).toEqual({ c1: "fired", c2: "armed" });
+  });
+
+  it("counts a stored firing as its condition's state, even when its check result was never saved", () => {
+    expect(restoreClause(history({ firings: [firedScope] })).lastStates).toEqual({ c1: "fired" });
   });
 
   it("re-arms a condition answered with a look-again level, until a later check measures it", () => {

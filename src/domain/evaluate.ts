@@ -31,6 +31,11 @@ export interface Baseline {
   readonly weeklyThroughput?: readonly number[];
 }
 
+/** A reading for a condition the check could not measure. It changes nothing; the panel shows the reason. */
+export function unmeasured(conditionId: string, reason: string): Reading {
+  return { conditionId, state: "unmeasured", value: "", progress: 0, evidence: { reason } };
+}
+
 export type EvaluationInput = MeasuredCondition & { readonly baseline: Baseline; readonly now: Date };
 
 const NEAR_FROM = 0.75;

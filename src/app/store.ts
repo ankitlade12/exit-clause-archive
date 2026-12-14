@@ -1,0 +1,23 @@
+/** What the services need from storage. The Forge SQL store implements it; tests use an in-memory one. */
+import type { Condition } from "../domain/condition";
+import type { CheckResult, ClauseEvent, ClauseHistory, StoredFiring } from "../domain/history";
+
+export interface ClauseStore {
+  loadDraft(epicKey: string): Promise<readonly Condition[]>;
+  /** Every clause sealed on the epic, oldest first. Ids are `<epicKey>~<n>`. */
+  clauseIds(epicKey: string): Promise<string[]>;
+  loadHistory(clauseId: string): Promise<ClauseHistory | undefined>;
+  /** False when the event's number is taken: another action on the clause got there first. */
+  appendEvent(clauseId: string, event: ClauseEvent): Promise<boolean>;
+  /** False when that crossing is already stored. */
+  addFiring(clauseId: string, firing: StoredFiring): Promise<boolean>;
+  /** Replaces the clause's result for the same check day. */
+  saveCheck(clauseId: string, check: CheckResult): Promise<void>;
+  /** Clauses sealed and not stopped, for the daily check. */
+  openClauseIds(): Promise<string[]>;
+}
+
+/** The epic a clause belongs to: the part of its id before the last `~`. */
+export function epicKeyOf(clauseId: string): string {
+  return clauseId.slice(0, clauseId.lastIndexOf("~"));
+}

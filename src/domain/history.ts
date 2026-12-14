@@ -17,6 +17,8 @@ interface EventBase {
 export interface SealEvent extends EventBase {
   readonly kind: "seal";
   readonly epicKey: string;
+  /** Kept for the ledger's project view; the clause itself does not need it. */
+  readonly projectKey: string;
   readonly team: string;
   readonly conditions: readonly Condition[];
   readonly baseline: Baseline;
@@ -87,11 +89,15 @@ export function restoreClause(history: ClauseHistory): SealedClause {
   return steps.sort((a, b) => a.at.localeCompare(b.at) || a.order - b.order).reduce((c, step) => step.apply(c), sealed);
 }
 
-/** A stopped clause watches nothing, so a firing a racing check stored after the stop is dropped. */
+/**
+ * A stopped clause watches nothing, so a firing a racing check stored after the stop is dropped.
+ * A firing also sets its condition's state: a check stores its firings before its readings, so one that dies between
+ * the two writes neither loses the firing nor fires it again.
+ */
 function withFiring(clause: SealedClause, f: StoredFiring): SealedClause {
   if (clause.status === "stopped") return clause;
   const firing = { id: firingId(f.conditionId, f.crossing), conditionId: f.conditionId, crossing: f.crossing, firedAt: f.firedAt, reading: f.reading };
-  return { ...clause, firings: [...clause.firings, firing] };
+  return { ...clause, firings: [...clause.firings, firing], lastStates: { ...clause.lastStates, [f.conditionId]: "fired" } };
 }
 
 function withStates(clause: SealedClause, readings: readonly Reading[]): SealedClause {

@@ -128,7 +128,7 @@ Two fresh-context EGM reviewers (design, implementation readiness) found the spe
    - `clause_event(clause_id, seq, kind, epic_key, project_key, team, actor, reason, body, at)` with key (clause_id, seq). `clause_id` is `<epicKey>~<n>`, n being that epic's number of seals plus one, so a double-clicked Seal collides.
    - `check_result(clause_id, check_day, readings, checked_at)` with key (clause_id, check_day).
    - `firing(clause_id, condition_id, crossing, fired_at, reading)` with key (clause_id, condition_id, crossing).
-   - `answer(clause_id, condition_id, crossing, kind, reason, look_again_at, by_account, at)`, same key as firing.
+   - ~~`answer(...)` table~~ (changed 2026-12-14 while building): an answer is a clause event of kind `continue`, `change` or `stop`, with the firing id, reason and look-again level in `body`. Every owner action on a clause then takes the next seq, so any two racing actions (two answers, or an answer and an amendment) collide, and one is refused with "This clause changed elsewhere; reload".
    - `notice(clause_id, condition_id, crossing, kind, comment_id, claimed_at, posted_at)` with key (clause_id, condition_id, crossing, kind).
    - `draft(epic_key, conditions, updated_by, updated_at)` keyed by epic_key.
    - `sample_state(id, clock_offset_days, step, project_key, created_keys, throughput)`, a single row.
