@@ -70,6 +70,11 @@ export interface SealedClause {
   readonly lastStates: Readonly<Record<string, State>>;
 }
 
+/** One firing per crossing: a racing check stores the same id and collides instead of duplicating. */
+export function firingId(conditionId: string, crossing: number): string {
+  return `${conditionId}#${crossing}`;
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function problemsWith(condition: Condition): string[] {
@@ -134,7 +139,7 @@ export function recordReadings(clause: SealedClause, readings: readonly Reading[
     const before = lastStates[reading.conditionId] ?? "armed";
     if (reading.state === "fired" && before !== "fired") {
       const crossing = firings.filter((f) => f.conditionId === reading.conditionId).length + 1;
-      firings.push({ id: `${reading.conditionId}#${crossing}`, conditionId: reading.conditionId, crossing, firedAt: at, reading });
+      firings.push({ id: firingId(reading.conditionId, crossing), conditionId: reading.conditionId, crossing, firedAt: at, reading });
     }
     lastStates[reading.conditionId] = reading.state;
   }
@@ -201,8 +206,6 @@ export function answerFiring(
   if (firing === undefined) throw new ClauseRuleError(`No firing ${firingId} on this clause`);
   if (firing.answer !== undefined) throw new ClauseRuleError("This firing already has an answer");
   const rearmed = lookAgainAt(firing, clause.conditions.find((c) => c.id === firing.conditionId), answer);
-
-
   const firings = clause.firings.map((f): Firing => {
     if (f.id === firingId) {
       const given = { kind: answer.kind, reason, by, at, late: f.ignoredAt !== undefined };
