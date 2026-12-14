@@ -17,6 +17,18 @@ export function memoryStore(drafts: Record<string, readonly Condition[]> = {}) {
     async loadDraft(epicKey) {
       return drafts[epicKey] ?? [];
     },
+    async saveDraft(epicKey, conditions) {
+      drafts[epicKey] = conditions;
+    },
+    async purgeEpic(epicKey) {
+      for (const id of [...events.keys()].filter((k) => k.startsWith(`${epicKey}~`))) {
+        events.delete(id);
+        firings.delete(id);
+        checks.delete(id);
+        for (const key of [...notices.keys()].filter((k) => k.startsWith(`${id}|`))) notices.delete(key);
+      }
+      delete drafts[epicKey];
+    },
     async clauseIds(epicKey) {
       return [...events.keys()].filter((id) => id.startsWith(`${epicKey}~`)).sort((a, b) => Number(a.split("~")[1]) - Number(b.split("~")[1]));
     },

@@ -5,7 +5,7 @@ import type { Condition } from "../domain/condition";
 import type { Baseline, Reading } from "../domain/evaluate";
 import type { ClauseEvent } from "../domain/history";
 import { select, write } from "./db";
-import { loadDraft } from "./drafts";
+import { loadDraft, saveDraft } from "./drafts";
 
 interface EventRow {
   readonly clause_id: string;
@@ -31,6 +31,16 @@ const ANSWER_KINDS: readonly string[] = ["continue", "change", "stop"] satisfies
 
 export const sqlClauseStore: ClauseStore = {
   loadDraft,
+  saveDraft,
+
+  async purgeEpic(epicKey) {
+    for (const clauseId of await sqlClauseStore.clauseIds(epicKey)) {
+      for (const table of ["notice", "check_result", "firing", "clause_event"]) {
+        await write(`DELETE FROM ${table} WHERE clause_id = ?`, clauseId);
+      }
+    }
+    await write("DELETE FROM draft WHERE epic_key = ?", epicKey);
+  },
 
   async clauseIds(epicKey) {
     const rows = await select<{ clause_id: string }>("SELECT clause_id FROM clause_event WHERE epic_key = ? AND seq = 1", epicKey);

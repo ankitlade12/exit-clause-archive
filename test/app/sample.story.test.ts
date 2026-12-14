@@ -1,125 +1,119 @@
 /**
- * The sample story, played through the real check runner against a simulated Jira (spec addendum item 6):
- * all four planted cases fire by the end of week 2, no quiet condition fires through week 3, and week-1 firings
- * left unanswered show as ignored in week 2.
+ * The sample story end to end (spec addendum items 5 and 6): load into a simulated Jira, advance the sample clock a week
+ * at a time through the real seal, check and notice code, then remove. All four planted cases fire by the end of week 2,
+ * no quiet condition fires through week 3, and week-1 firings left unanswered show as ignored in week 2.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { checkClause } from "../../src/app/check";
-import type { MeasuredCondition } from "../../src/domain/condition";
+import { advanceSample, loadSample, removeSample, sampleNowFor, sampleReaderFor, type SampleDeps } from "../../src/app/sample";
 import { markIgnored } from "../../src/domain/clause";
 import { restoreClause } from "../../src/domain/history";
-import { SAMPLE_EPICS, SAMPLE_THROUGHPUT, STORY, STORY_DAYS, sampleConditions, sampleDueDate, type SampleEpicId } from "../../src/domain/sample";
-import type { JiraReader } from "../../src/jira/reader";
+import { ESCALATION_LABEL, SAMPLE_LABEL } from "../../src/domain/sample";
 import { memoryStore } from "./fakes";
+import { memorySamples, sampleWorld } from "./sampleWorld";
 
 const DAY_MS = 86_400_000;
-const loadedAt = new Date("2027-01-04T10:00:00.000Z");
-const loadDay = "2027-01-04";
-const sampleDay = (d: number) => new Date(loadedAt.getTime() + d * DAY_MS);
+let real = new Date("2027-01-04T10:00:00.000Z");
+const tick = () => (real = new Date(real.getTime() + 60_000));
 
-interface EpicState {
-  children: number;
-  open: number;
-  escalated: number;
-  dueMoves: { at: string; from: string; to: string }[];
-  blockersCreatedAt: string[];
-}
+const memory = memoryStore();
+const { samples, state } = memorySamples();
+const world = sampleWorld(() => real);
+const notified: string[] = [];
+const deps: SampleDeps = {
+  store: memory.store,
+  samples,
+  jira: world.jira,
+  readerFor: async () => sampleReaderFor(state(), world.readerWith),
+  realNow: () => real,
+  pause: async () => undefined,
+  notify: async (clauseId) => {
+    notified.push(clauseId);
+  },
+};
+const epicKey = (id: "checkout" | "search" | "export" | "mobile") => state()?.epics[id] ?? "";
+const clauseOf = async (id: "checkout" | "search" | "export") => restoreClause((await memory.store.loadHistory(`${epicKey(id)}~1`))!);
+const firingDays = new Map<string, number>();
 
-const { store } = memoryStore();
-const state = new Map<SampleEpicId, EpicState>();
-const sealed = SAMPLE_EPICS.filter((e) => e.sealed);
-
-function reader(epic: SampleEpicId): JiraReader {
-  const s = state.get(epic)!;
-  const measured = (condition: Parameters<JiraReader["measure"]>[1]): MeasuredCondition => {
-    switch (condition.type) {
-      case "scopeGrowth":
-        return { ...condition, measurement: { childCount: s.children } };
-      case "dateChurn":
-        return { ...condition, measurement: { dueDateChanges: s.dueMoves } };
-      case "blockerAge":
-        return { ...condition, measurement: { openBlockers: s.blockersCreatedAt.map((createdAt) => ({ blockerKey: "SAM-B", blockedKey: epic, createdAt })) } };
-      case "customCount":
-        return { ...condition, measurement: { count: s.escalated } };
-      case "forecastSlip":
-        return { ...condition, measurement: { remainingCount: s.open, weeklyThroughput: SAMPLE_THROUGHPUT } };
-    }
-  };
-  return {
-    measure: async (_key, condition) => ({ ok: true, condition: measured(condition) }),
-    count: async () => 0,
-    epic: async () => ({ projectKey: "SAM", team: "", dueDate: sampleDueDate(loadDay) }),
-    childCount: async () => s.children,
-    throughput: async () => [...SAMPLE_THROUGHPUT],
-  };
-}
-
-const deps = { store, readerFor: (epicKey: string) => reader(epicKey as SampleEpicId) };
-const firedOn = new Map<string, number>();
-
-async function checkAllOn(day: number) {
-  for (const epic of sealed) {
-    const outcome = await checkClause(deps, `${epic.id}~1`, sampleDay(day));
-    for (const id of outcome.fired) firedOn.set(`${epic.id} ${id}`, day);
+async function recordFirings(day: number) {
+  for (const id of ["checkout", "search", "export"] as const) {
+    for (const f of (await clauseOf(id)).firings) if (!firingDays.has(`${id} ${f.id}`)) firingDays.set(`${id} ${f.id}`, Math.round((Date.parse(f.firedAt) - Date.parse("2027-01-04T10:00:00.000Z")) / DAY_MS));
   }
+  return day;
 }
 
 beforeAll(async () => {
-  for (const epic of SAMPLE_EPICS) {
-    const createdAt = loadedAt.toISOString();
-    state.set(epic.id, { children: epic.children, open: epic.children, escalated: epic.escalated, dueMoves: [], blockersCreatedAt: Array(epic.openBlockers).fill(createdAt) });
-  }
-  for (const epic of sealed) {
-    await store.appendEvent(`${epic.id}~1`, {
-      kind: "seal",
-      seq: 1,
-      at: loadedAt.toISOString(),
-      by: "judge",
-      epicKey: epic.id,
-      projectKey: "SAM",
-      team: epic.team,
-      conditions: sampleConditions(epic.id, loadDay, "SAM"),
-      baseline: { childCount: epic.children, sealedAt: loadedAt.toISOString(), weeklyThroughput: SAMPLE_THROUGHPUT },
-    });
-  }
-  await checkAllOn(0);
-  for (let day = 1; day <= STORY_DAYS; day++) {
-    const step = STORY.find((s) => s.day === day);
-    // A step plays minutes after the load in real time; only the sample clock jumps by days.
-    const realAt = new Date(loadedAt.getTime() + day * 60_000).toISOString();
-    for (const add of step?.addChildren ?? []) {
-      const s = state.get(add.epic)!;
-      s.children += add.count;
-      s.open += add.count;
-    }
-    for (const move of step?.moveDueDate ?? []) {
-      state.get(move.epic)!.dueMoves.push({ at: realAt, from: sampleDueDate(loadDay, move.move - 1), to: sampleDueDate(loadDay, move.move) });
-    }
-    for (const resolve of step?.resolve ?? []) state.get(resolve.epic)!.open -= resolve.count;
-    await checkAllOn(day);
+  await loadSample(deps, { projectKey: "SAM", owner: "judge-1" });
+  await recordFirings(0);
+  for (const week of [1, 2, 3]) {
+    tick();
+    await advanceSample(deps, 7);
+    await recordFirings(week * 7);
   }
 });
 
-describe("the sample story", () => {
+describe("loading sample data", () => {
+  it("creates four labelled epics and their children in the chosen project, with one blocker and one escalated issue", () => {
+    const labelled = [...world.issues.values()].filter((i) => i.labels.includes(SAMPLE_LABEL));
+    expect(labelled).toHaveLength(world.issues.size);
+    expect([...world.issues.values()].filter((i) => i.labels.includes(ESCALATION_LABEL))).toHaveLength(1);
+    expect(world.links).toEqual([{ blocker: expect.any(String), blocked: epicKey("export") }]);
+  });
+
+  it("seals the three story clauses for the judge, with the story's teams, and leaves Mobile onboarding for the judge", async () => {
+    expect(await Promise.all((["checkout", "search", "export"] as const).map(async (id) => [(await clauseOf(id)).owner, (await clauseOf(id)).team]))).toEqual([
+      ["judge-1", "Payments"],
+      ["judge-1", "Search"],
+      ["judge-1", "Platform"],
+    ]);
+    expect(await memory.store.clauseIds(epicKey("mobile"))).toEqual([]);
+  });
+
+  it("does nothing twice when retried", async () => {
+    const before = world.issues.size;
+    await loadSample(deps, { projectKey: "SAM", owner: "judge-1" });
+    expect(world.issues.size).toBe(before);
+    expect(await memory.store.clauseIds(epicKey("checkout"))).toHaveLength(1);
+  });
+});
+
+describe("advancing the sample clock", () => {
   it("fires all four planted cases by the end of week 2, on the days the story promises", () => {
-    expect(firedOn.get("checkout c1#1")).toBe(1); // scope +40%
-    expect(firedOn.get("search c1#1")).toBe(1); // forecast late on day 0 and day 1
-    expect(firedOn.get("checkout c2#1")).toBe(8); // third due-date move
-    expect(firedOn.get("export c1#1")).toBe(11); // blocker older than 10 days
+    expect(firingDays.get("checkout c1#1")).toBe(1);
+    expect(firingDays.get("search c1#1")).toBe(1);
+    expect(firingDays.get("checkout c2#1")).toBe(8);
+    expect(firingDays.get("export c1#1")).toBe(11);
   });
 
-  it("keeps every quiet condition quiet through week 3, and fires nothing twice", () => {
-    expect([...firedOn.keys()].sort()).toEqual(["checkout c1#1", "checkout c2#1", "export c1#1", "search c1#1"]);
+  it("keeps every quiet condition quiet through week 3", () => {
+    expect([...firingDays.keys()].sort()).toEqual(["checkout c1#1", "checkout c2#1", "export c1#1", "search c1#1"]);
   });
 
-  it("shows week-1 firings left unanswered as ignored in week 2", async () => {
-    const checkout = markIgnored(restoreClause((await store.loadHistory("checkout~1"))!), sampleDay(14).toISOString());
-    expect(checkout.firings.find((f) => f.id === "c1#1")?.ignoredAt).toBeDefined();
-    expect(checkout.firings.find((f) => f.id === "c2#1")?.ignoredAt).toBeUndefined();
+  it("shows week-1 firings left unanswered as ignored in week 2, on the sample clock", async () => {
+    const now = sampleNowFor(state(), real)(epicKey("checkout"));
+    expect(Math.round((now.getTime() - real.getTime()) / DAY_MS)).toBe(21);
+    const day14 = new Date(now.getTime() - 7 * DAY_MS).toISOString();
+    expect(markIgnored(await clauseOf("checkout"), day14).firings.map((f) => [f.id, f.ignoredAt !== undefined])).toEqual([
+      ["c1#1", true],
+      ["c2#1", false],
+    ]);
   });
 
-  it("leaves Mobile onboarding unsealed for the judge, growing 21 to 29 in week 1 (38%)", () => {
-    expect(SAMPLE_EPICS.find((e) => e.id === "mobile")).toMatchObject({ sealed: false, children: 21 });
-    expect(state.get("mobile")?.children).toBe(29);
+  it("grows Mobile onboarding from 21 to 29 children in week 1, the video's 38%", () => {
+    expect([...world.issues.values()].filter((i) => i.parent === epicKey("mobile"))).toHaveLength(29);
+  });
+
+  it("posts notices for each sample clause it checks, and stops when the story is complete", async () => {
+    expect(new Set(notified).size).toBe(3);
+    await expect(advanceSample(deps, 1)).rejects.toThrow("The sample story is complete");
+  });
+});
+
+describe("removing sample data", () => {
+  it("deletes every issue the loader made, the rows of the sample clauses and the sample state", async () => {
+    const clauses = await Promise.all((["checkout", "search", "export"] as const).map((id) => `${epicKey(id)}~1`));
+    await removeSample(deps);
+    expect(world.issues.size).toBe(0);
+    expect(state()).toBeUndefined();
+    for (const id of clauses) expect(await memory.store.loadHistory(id)).toBeUndefined();
   });
 });
