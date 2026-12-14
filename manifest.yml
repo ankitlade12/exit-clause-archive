@@ -8,6 +8,13 @@ modules:
       title: Exit Clause
       displayConditions:
         issueType: Epic
+  jira:globalPage:
+    - key: exit-clause-ledger
+      resource: ledger
+      resolver:
+        function: resolver
+      render: native
+      title: Exit Clause
   scheduledTrigger:
     - key: daily-check
       function: daily-check
@@ -24,6 +31,8 @@ modules:
 resources:
   - key: panel
     path: src/frontend/panel.tsx
+  - key: ledger
+    path: src/frontend/ledger.tsx
 permissions:
   scopes:
     - read:jira-work

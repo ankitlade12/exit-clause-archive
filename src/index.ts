@@ -1,6 +1,7 @@
 import Resolver from "@forge/resolver";
 import { amendClause, answerClause, type ActionResult } from "./app/actions";
 import { checkAll, checkClause } from "./app/check";
+import { loadLedger } from "./app/ledger";
 import { sendNotices } from "./app/notices";
 import { sealClause } from "./app/seal";
 import { clauseView, type PanelState } from "./app/view";
@@ -138,6 +139,9 @@ resolver.define("amend", async ({ payload, context }) => {
   const result = await amendClause(store, epicKey, { conditions: parsed.conditions, reason: String(input.reason ?? ""), by: accountId, now: clauseNow(epicKey) });
   return result.ok ? { ok: true, panel: await panelState(epicKey, accountId) } : result;
 });
+
+/** The ledger page: counts over every clause, each judged on its own clock. */
+resolver.define("getLedger", async () => loadLedger(store, clauseNow));
 
 export const handler = resolver.getDefinitions();
 export { handler as resolver };

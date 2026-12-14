@@ -79,15 +79,25 @@ describe("ledger", () => {
     const search = recordReadings(sealedFor("Search"), [fired("c1")], "2027-01-25T10:00:00Z");
 
     expect(ledger([search, payments], () => "2027-01-26T10:00:00Z")).toEqual([
-      { team: "Payments", fired: 2, answeredOnTime: 1, ignored: 1, awaiting: 0, movedGoalposts: 1, answers: { continue: 0, change: 1, stop: 0 }, followThrough: 0.5 },
-      { team: "Search", fired: 1, answeredOnTime: 0, ignored: 0, awaiting: 1, movedGoalposts: 0, answers: { continue: 0, change: 0, stop: 0 }, followThrough: null },
+      { group: "Payments", fired: 2, answeredOnTime: 1, ignored: 1, awaiting: 0, movedGoalposts: 1, answers: { continue: 0, change: 1, stop: 0 }, followThrough: 0.5 },
+      { group: "Search", fired: 1, answeredOnTime: 0, ignored: 0, awaiting: 1, movedGoalposts: 0, answers: { continue: 0, change: 0, stop: 0 }, followThrough: null },
     ]);
   });
+  it("can group by project instead of team", () => {
+    const checkout = recordReadings({ ...sealedFor("Payments"), epicKey: "APP-7" }, [fired("c1")], monday);
+    const search = recordReadings({ ...sealedFor("Payments"), epicKey: "SRCH-4" }, [fired("c1")], monday);
+    const project = (clause: SealedClause) => clause.epicKey.slice(0, clause.epicKey.lastIndexOf("-"));
+    expect(ledger([checkout, search], () => "2027-01-12T10:00:00Z", project).map((t) => [t.group, t.fired])).toEqual([
+      ["APP", 1],
+      ["SRCH", 1],
+    ]);
+  });
+
   it("judges each clause by its own clock, so a sample clause advanced a week shows ignored while a real one still waits", () => {
     const real = recordReadings(sealedFor("Payments"), [fired("c1")], monday);
     const sample = recordReadings(sealedFor("Sample team"), [fired("c1")], monday);
     const nowFor = (clause: SealedClause) => (clause.team === "Sample team" ? "2027-01-25T10:00:00Z" : "2027-01-12T10:00:00Z");
-    expect(ledger([real, sample], nowFor).map((t) => [t.team, t.ignored, t.awaiting])).toEqual([
+    expect(ledger([real, sample], nowFor).map((t) => [t.group, t.ignored, t.awaiting])).toEqual([
       ["Payments", 0, 1],
       ["Sample team", 1, 0],
     ]);

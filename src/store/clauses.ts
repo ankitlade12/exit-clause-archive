@@ -100,6 +100,10 @@ export const sqlClauseStore: ClauseStore = {
     );
   },
 
+  async allClauseIds() {
+    return (await select<{ clause_id: string }>("SELECT clause_id FROM clause_event WHERE seq = 1")).map((r) => r.clause_id);
+  },
+
   async openClauseIds() {
     const rows = await select<{ clause_id: string }>(
       `SELECT e.clause_id FROM clause_event e

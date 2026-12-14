@@ -306,8 +306,9 @@ export function amend(
   return { ...clause, conditions, amendments: [...clause.amendments, ...changed, ...removed] };
 }
 
-export interface TeamLedger {
-  readonly team: string;
+export interface LedgerRow {
+  /** The team, or whatever the ledger was grouped by. */
+  readonly group: string;
   readonly fired: number;
   readonly answeredOnTime: number;
   readonly ignored: number;
@@ -319,20 +320,27 @@ export interface TeamLedger {
   readonly followThrough: number | null;
 }
 
-/** Counts per team. Never names a person. Each clause is judged by its own clock (sample clauses run on the sample clock). */
-export function ledger(clauses: readonly SealedClause[], nowFor: (clause: SealedClause) => string): TeamLedger[] {
-  const byTeam = new Map<string, SealedClause[]>();
-  for (const clause of clauses) byTeam.set(clause.team, [...(byTeam.get(clause.team) ?? []), markIgnored(clause, nowFor(clause))]);
-  return [...byTeam.entries()]
+/**
+ * Counts per team, or per any other group. Never names a person. Each clause is judged by its own clock (sample clauses run
+ * on the sample clock).
+ */
+export function ledger(
+  clauses: readonly SealedClause[],
+  nowFor: (clause: SealedClause) => string,
+  groupOf: (clause: SealedClause) => string = (clause) => clause.team,
+): LedgerRow[] {
+  const byGroup = new Map<string, SealedClause[]>();
+  for (const clause of clauses) byGroup.set(groupOf(clause), [...(byGroup.get(groupOf(clause)) ?? []), markIgnored(clause, nowFor(clause))]);
+  return [...byGroup.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([team, teamClauses]) => {
+    .map(([group, teamClauses]) => {
       const firings = teamClauses.flatMap((c) => c.firings);
       const answeredOnTime = firings.filter((f) => f.answer !== undefined && !f.answer.late).length;
       const ignored = firings.filter((f) => f.ignoredAt !== undefined).length;
       const answers = { continue: 0, change: 0, stop: 0 };
       for (const f of firings) if (f.answer !== undefined) answers[f.answer.kind]++;
       return {
-        team,
+        group,
         fired: firings.length,
         answeredOnTime,
         ignored,

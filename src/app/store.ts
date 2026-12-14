@@ -14,6 +14,8 @@ export interface ClauseStore {
   addFiring(clauseId: string, firing: StoredFiring): Promise<boolean>;
   /** Replaces the clause's result for the same check day. */
   saveCheck(clauseId: string, check: CheckResult): Promise<void>;
+  /** Every clause ever sealed, for the ledger. */
+  allClauseIds(): Promise<string[]>;
   /** Clauses sealed and not stopped, for the daily check. */
   openClauseIds(): Promise<string[]>;
   /** True when this call claimed the notice: never claimed, or claimed before `staleBefore` and never posted. */

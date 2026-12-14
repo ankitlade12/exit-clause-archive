@@ -40,6 +40,9 @@ export function memoryStore(drafts: Record<string, readonly Condition[]> = {}) {
     async saveCheck(clauseId, check) {
       checks.set(clauseId, [...(checks.get(clauseId) ?? []).filter((c) => c.checkDay !== check.checkDay), check]);
     },
+    async allClauseIds() {
+      return [...events.keys()];
+    },
     async openClauseIds() {
       return [...events.entries()].filter(([, e]) => !e.some((x) => x.kind === "stop")).map(([id]) => id);
     },
