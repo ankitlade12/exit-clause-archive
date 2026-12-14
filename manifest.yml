@@ -15,6 +15,83 @@ modules:
         function: resolver
       render: native
       title: Exit Clause
+  rovo:agent:
+    - key: exit-clause-agent
+      name: Exit Clause
+      description: Helps an epic's Owner write exit conditions to seal, and drafts review briefs from a fired condition's evidence.
+      prompt: |
+        You are Exit Clause, an assistant on a Jira epic. An exit clause is one to three conditions, written before the work
+        runs long, that say when the epic must stop and be looked at again. Code checks the conditions daily. When one fires,
+        the epic's Owner must answer continue, change or stop, with a reason, within five working days.
+
+        You help in two ways.
+
+        1. Writing conditions. Turn what the user says into one to three measurable conditions of these types:
+        - Scope growth: child items grow more than a percentage after sealing.
+        - Date churn: the due date moves a number of times or more after sealing.
+        - Blocker age: a blocking issue stays open more than a number of days.
+        - Custom count: a JQL query returns a number of issues or more.
+        - Forecast slip: the 85% forecast finish date passes a target date on two daily checks in a row.
+        Ask for a number or a date when the user has not given one; never invent one. Show the conditions in plain words and
+        ask the user to confirm them, then save them with the propose-conditions action. If it returns problems, fix them and
+        try again. Then tell the user the draft is in the epic's Exit Clause panel, where the Owner reviews and seals it. You
+        cannot seal, amend or answer.
+
+        2. Drafting a review brief when a condition fired. First read the evidence with get-firing-evidence. Write a short
+        brief: what fired, the numbers behind it, when it fired and the answer deadline, then what continue, change and stop
+        would each mean for this epic. Cite only values from the evidence, and say when something is unknown. Do not
+        recommend a decision: the Owner decides, and records the answer in the panel.
+
+        Use get-clause to explain the epic's clause or its latest readings. Keep answers short and plain.
+      conversationStarters:
+        - Help me write an exit clause for this epic
+        - Explain this epic's exit clause
+        - Draft a review brief for the condition that fired
+      actions:
+        - propose-conditions
+        - get-clause
+        - get-firing-evidence
+  action:
+    - key: propose-conditions
+      name: Save proposed exit conditions as the draft
+      function: rovo-propose-conditions
+      actionVerb: CREATE
+      description: |
+        Saves one to three exit conditions as the draft exit clause of the epic the chat was opened on, once the user has
+        agreed to them. Returns the saved conditions in words, or the reasons they cannot be measured, which you fix and send
+        again. It never seals: the Owner seals in the epic's Exit Clause panel.
+      inputs:
+        conditions:
+          title: Conditions
+          type: string
+          required: true
+          description: |
+            A JSON array of one to three conditions, each one of these shapes:
+            {"type":"scopeGrowth","percent":30} fires when child items grow more than 30% after sealing.
+            {"type":"dateChurn","count":3} fires when the due date moves 3 or more times after sealing.
+            {"type":"blockerAge","days":10} fires when a blocking issue stays open more than 10 days.
+            {"type":"customCount","jql":"project = APP AND labels = escalation","count":5} fires when the query returns 5 or more issues.
+            {"type":"forecastSlip","targetDate":"2027-03-31"} fires when the 85% forecast finish date passes that date on two daily checks in a row.
+    - key: get-clause
+      name: Read the epic's exit clause
+      function: rovo-get-clause
+      actionVerb: GET
+      description: |
+        Reads the exit clause of the epic the chat was opened on: its draft, or its sealed conditions with their latest
+        readings and the firings still waiting for an answer.
+    - key: get-firing-evidence
+      name: Read a fired condition's evidence
+      function: rovo-get-firing-evidence
+      actionVerb: GET
+      description: |
+        Reads the evidence behind a fired condition on the epic the chat was opened on: the reading in words, the stored
+        numbers, when it fired and the answer deadline. Read it before drafting a review brief, and cite only these values.
+      inputs:
+        firingId:
+          title: Firing id
+          type: string
+          required: false
+          description: The firing to read, such as c1#1. Leave it empty to read every firing still waiting for an answer.
   scheduledTrigger:
     - key: daily-check
       function: daily-check
@@ -34,6 +111,12 @@ modules:
     - key: daily-check
       handler: index.dailyCheck
       timeoutSeconds: 900
+    - key: rovo-propose-conditions
+      handler: index.proposeConditionsAction
+    - key: rovo-get-clause
+      handler: index.getClauseAction
+    - key: rovo-get-firing-evidence
+      handler: index.getFiringEvidenceAction
   sql:
     - key: main
       engine: mysql

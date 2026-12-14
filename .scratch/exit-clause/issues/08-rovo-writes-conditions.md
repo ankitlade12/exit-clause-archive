@@ -9,3 +9,7 @@
 - [ ] From an epic, 'rethink if this drags past Q1 or keeps growing' yields a valid Draft in the panel
 - [ ] Unmeasurable proposals come back with the validation reasons
 - [ ] If the write action fails (FRGE-1601), the panel form still works; behaviour recorded in the ticket
+
+## Comments
+
+- 2026-12-14: Code complete. `rovo:agent` "Exit Clause" with actions `propose-conditions` (CREATE: strips incoming ids, refuses a sealed clause or a missing epic, checks custom JQL, saves the Draft or returns the problems), `get-clause` and `get-firing-evidence`. The panel shows "Write conditions with Rovo" only where `rovo.isEnabled()` says so, then watches for a saved draft for five minutes (polls that overlap a save from the panel are discarded). The agent cannot seal: sealing stays a panel button. Waiting on deploy for: the action context fields (`context.jira.issueKey`, `principal.accountId`), FRGE-1601 (whether a CREATE action runs), and `rovo.open` from UI Kit.

@@ -8,3 +8,7 @@
 
 - [ ] The agent's brief cites only evidence values and keys in the manual test
 - [ ] Citation check unit tests (if save-brief ships)
+
+## Comments
+
+- 2026-12-14: Code complete without the stretch. "Draft brief with Rovo" sits in the inline review, naming the firing; `get-firing-evidence` returns only stored evidence and states that the Owner decides. `save-brief` and its citation check are not built; revisit after deploy if time allows.

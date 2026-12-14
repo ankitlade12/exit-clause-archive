@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import ForgeReconciler, {
   Box,
   Button,
@@ -18,6 +18,7 @@ import ForgeReconciler, {
   Textfield,
   User,
 } from "@forge/react";
+import { rovo } from "@forge/bridge";
 import { call } from "./call";
 import type { AmendmentView, ClauseView, ConditionView, FiringView, PanelState } from "../app/view";
 import type { AnswerKind } from "../domain/clause";
@@ -116,8 +117,62 @@ function ProblemList({ problems }: { problems: Problems | undefined }) {
   );
 }
 
-function DraftEditor({ initial, onSealed }: { initial: readonly Condition[]; onSealed: (panel: PanelState) => void }) {
+const AGENT = { type: "forge", agentName: "Exit Clause", agentKey: "exit-clause-agent" } as const;
+type Note = { appearance: "information" | "warning"; text: string };
+/** How long the panel watches for a draft Rovo saves, after opening the chat. */
+const ROVO_WATCH_MS = 5 * 60_000;
+const ROVO_POLL_MS = 4_000;
+
+/** Rovo is not on every site (free developer sites have none), so its buttons show only where it is enabled. */
+function useRovo(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    rovo
+      .isEnabled()
+      .then(setEnabled)
+      .catch(() => setEnabled(false));
+  }, []);
+  return enabled;
+}
+
+function DraftEditor({ epicKey, initial, onSealed }: { epicKey: string; initial: readonly Condition[]; onSealed: (panel: PanelState) => void }) {
   const [draft, setDraft] = useState<readonly Condition[]>(initial);
+  const rovoEnabled = useRovo();
+  const [watchFrom, setWatchFrom] = useState<number | undefined>(undefined);
+  const [rovoNote, setRovoNote] = useState<Note | undefined>(undefined);
+  const shown = useRef(JSON.stringify(initial));
+  shown.current = JSON.stringify(draft);
+  // Bumped around every save from this panel, so a poll that overlaps one cannot put back the draft it replaced.
+  const localWrites = useRef(0);
+
+  // The agent saves its draft through an action the panel cannot hear, so the panel looks for it while the chat is open.
+  useEffect(() => {
+    if (watchFrom === undefined) return;
+    const timer = setInterval(() => {
+      if (Date.now() - watchFrom > ROVO_WATCH_MS) {
+        clearInterval(timer);
+        return;
+      }
+      const writes = localWrites.current;
+      call<PanelState>("getPanel")
+        .then((panel) => {
+          if (localWrites.current !== writes || JSON.stringify(panel.draft) === shown.current) return;
+          setDraft(panel.draft);
+          setRovoNote({ appearance: "information", text: "Rovo saved a new draft. Review it below before sealing." });
+        })
+        .catch(() => undefined);
+    }, ROVO_POLL_MS);
+    return () => clearInterval(timer);
+  }, [watchFrom]);
+
+  const openRovo = async () => {
+    try {
+      await rovo.open({ ...AGENT, prompt: `Help me write an exit clause for ${epicKey}.` });
+      setWatchFrom(Date.now());
+    } catch {
+      setRovoNote({ appearance: "warning", text: "Rovo did not open. Try again, or write the conditions here." });
+    }
+  };
   const [problems, setProblems] = useState<Problems | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [sealing, setSealing] = useState(false);
@@ -126,6 +181,7 @@ function DraftEditor({ initial, onSealed }: { initial: readonly Condition[]; onS
 
   const save = async (conditions: ConditionInput[]): Promise<boolean> => {
     setSaving(true);
+    localWrites.current += 1;
     try {
       const result = await call<SaveResult>("saveDraft", { conditions });
       if (!result.ok) {
@@ -139,6 +195,7 @@ function DraftEditor({ initial, onSealed }: { initial: readonly Condition[]; onS
       setProblems({ title: "Not saved", items: ["The draft was not saved. Check your connection and try again."] });
       return false;
     } finally {
+      localWrites.current += 1;
       setSaving(false);
     }
   };
@@ -163,6 +220,19 @@ function DraftEditor({ initial, onSealed }: { initial: readonly Condition[]; onS
   const busy = saving || sealing;
   return (
     <Stack space="space.200">
+      {rovoNote !== undefined && (
+        <SectionMessage appearance={rovoNote.appearance}>
+          <Text>{rovoNote.text}</Text>
+        </SectionMessage>
+      )}
+      {rovoEnabled && (
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Button onClick={openRovo}>Write conditions with Rovo</Button>
+          <Text size="small" color="color.text.subtle">
+            Rovo drafts; you review and seal here.
+          </Text>
+        </Inline>
+      )}
       {draft.length === 0 ? (
         <Text>No conditions yet. Add up to three below, for example: child items grow by more than 30%.</Text>
       ) : (
@@ -248,7 +318,8 @@ const KIND_LABEL: Record<AnswerKind, string> = { continue: "Continue", change: "
 const ANSWER_KINDS: readonly AnswerKind[] = ["continue", "change", "stop"];
 
 /** The Owner's answer, inline under the firing it answers: evidence stays in view while deciding. */
-function ReviewForm({ firing, condition, onAnswered, onCancel }: { firing: FiringView; condition: Condition; onAnswered: (panel: PanelState) => void; onCancel: () => void }) {
+function ReviewForm({ epicKey, firing, condition, onAnswered, onCancel }: { epicKey: string; firing: FiringView; condition: Condition; onAnswered: (panel: PanelState) => void; onCancel: () => void }) {
+  const rovoEnabled = useRovo();
   const [kind, setKind] = useState<AnswerKind | undefined>(undefined);
   const [reason, setReason] = useState("");
   const [values, setValues] = useState<ConditionInput>(() => toInput(condition));
@@ -277,6 +348,22 @@ function ReviewForm({ firing, condition, onAnswered, onCancel }: { firing: Firin
 
   return (
     <Stack space="space.150">
+      {rovoEnabled && (
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Button
+            onClick={() =>
+              rovo
+                .open({ ...AGENT, prompt: `Draft a review brief for firing ${firing.id} on ${epicKey}: ${firing.description}.` })
+                .catch(() => setProblems({ title: "Rovo did not open", items: ["Try again, or answer from the evidence above."] }))
+            }
+          >
+            Draft brief with Rovo
+          </Button>
+          <Text size="small" color="color.text.subtle">
+            Rovo cites only the stored evidence; the decision is yours.
+          </Text>
+        </Inline>
+      )}
       <RadioGroup name="kind" options={KIND_OPTIONS} value={kind ?? null} onChange={(e) => setKind(ANSWER_KINDS.find((k) => k === e.target.value))} />
       {kind !== undefined && kind !== "stop" && (
         <Stack space="space.050">
@@ -422,7 +509,7 @@ function AnswerList({ firings }: { firings: readonly FiringView[] }) {
   );
 }
 
-function SealedView({ clause, checking, onCheck, onChange }: { clause: ClauseView; checking: boolean; onCheck: () => void; onChange: (panel: PanelState) => void }) {
+function SealedView({ epicKey, clause, checking, onCheck, onChange }: { epicKey: string; clause: ClauseView; checking: boolean; onCheck: () => void; onChange: (panel: PanelState) => void }) {
   const [reviewing, setReviewing] = useState<string | undefined>(undefined);
   const [amending, setAmending] = useState(false);
   const waiting = clause.firings.filter((f) => f.answer === null);
@@ -450,6 +537,7 @@ function SealedView({ clause, checking, onCheck, onChange }: { clause: ClauseVie
           <Stack key={firing.id} space="space.100">
             <FiringNotice firing={firing} isOwner={clause.isOwner} onReview={undefined} />
             <ReviewForm
+              epicKey={epicKey}
               firing={firing}
               condition={condition}
               onCancel={() => setReviewing(undefined)}
@@ -550,7 +638,7 @@ function Panel() {
           <Text>This epic runs on the sample clock. Move the clock forward on the Exit Clause page, in the Sample data tab.</Text>
         </SectionMessage>
       )}
-      {clause !== null && <SealedView clause={clause} checking={checking} onCheck={checkNow} onChange={setPanel} />}
+      {clause !== null && <SealedView epicKey={panel.epicKey} clause={clause} checking={checking} onCheck={checkNow} onChange={setPanel} />}
       {checkError !== undefined && (
         <SectionMessage appearance="error">
           <Text>{checkError}</Text>
@@ -565,7 +653,7 @@ function Panel() {
               reason and stays visible.
             </Text>
           </Stack>
-          <DraftEditor initial={panel.draft} onSealed={setPanel} />
+          <DraftEditor epicKey={panel.epicKey} initial={panel.draft} onSealed={setPanel} />
         </Stack>
       )}
     </Stack>
