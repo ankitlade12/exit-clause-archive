@@ -42,11 +42,12 @@ export function sampleWorld(realNow: () => Date) {
     },
     async createIssues(list) {
       writes.push(`create ${list.length}`);
-      return list.map((n) => {
+      const keys = list.map((n) => {
         const key = `SAM-${next++}`;
         issues.set(key, { key, projectKey: n.projectKey, summary: n.summary, labels: n.labels, ...(n.parentKey === undefined ? {} : { parent: n.parentKey }), createdAt: realNow().toISOString(), dueDate: n.dueDate ?? null, done: false, dueChanges: [] });
         return key;
       });
+      return { keys, problems: [] };
     },
     async linkBlocks(blocker, blocked) {
       if (!links.some((l) => l.blocker === blocker && l.blocked === blocked)) {

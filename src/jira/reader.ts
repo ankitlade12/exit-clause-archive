@@ -1,24 +1,12 @@
 /**
  * The Jira reader: measures an epic for each condition type through Jira Cloud REST v3.
- * It speaks to Jira through `JiraCall`, one typed request at a time, so the Forge adapter owns the routes and the
- * tests answer from recorded bodies. Anything Jira cannot answer becomes an unmeasured reason, never a guess.
+ * It speaks to Jira through `JiraCall` (requests.ts), one typed request at a time. Anything Jira cannot answer becomes an
+ * unmeasured reason, never a guess.
  */
 import type { Condition, DueDateChange, MeasuredCondition, OpenBlocker } from "../domain/condition";
 import { weeklyThroughput, WEEKS } from "../domain/throughput";
 
-export type JiraRequest =
-  | { readonly op: "search"; readonly jql: string; readonly fields: readonly string[]; readonly nextPageToken?: string }
-  | { readonly op: "issue"; readonly key: string; readonly fields: readonly string[] }
-  | { readonly op: "changelog"; readonly key: string; readonly startAt: number }
-  | { readonly op: "fields" }
-  | { readonly op: "comment"; readonly key: string; readonly body: unknown };
-
-export interface JiraResponse {
-  readonly status: number;
-  readonly body: unknown;
-}
-
-export type JiraCall = (request: JiraRequest) => Promise<JiraResponse>;
+import type { JiraCall, JiraRequest } from "./requests";
 
 export type Measured =
   | { readonly ok: true; readonly condition: MeasuredCondition }

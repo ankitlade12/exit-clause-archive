@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Condition } from "../../src/domain/condition";
-import { jiraReader, type JiraCall, type JiraRequest, type JiraResponse } from "../../src/jira/reader";
+import { jiraReader } from "../../src/jira/reader";
+import type { JiraCall, JiraRequest, JiraResponse } from "../../src/jira/requests";
 
 const ok = (body: unknown): JiraResponse => ({ status: 200, body });
 
@@ -18,8 +19,8 @@ function describeRequest(r: JiraRequest): string {
       return `changelog ${r.key} @${r.startAt}`;
     case "fields":
       return "fields";
-    case "comment":
-      return `comment ${r.key}`;
+    default:
+      return r.op;
   }
 }
 

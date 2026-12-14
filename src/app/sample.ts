@@ -71,8 +71,8 @@ export interface NewIssue {
 /** The Jira writes the loader needs. The Forge adapter maps each to REST; tests use a simulated Jira. */
 export interface SampleJira {
   issueTypes(projectKey: string): Promise<{ readonly epic: string; readonly child: string }>;
-  /** Creates up to 50 issues; returns their keys in order. */
-  createIssues(issues: readonly NewIssue[]): Promise<string[]>;
+  /** Creates up to 50 issues. Jira can create some and refuse others: `keys` are those made, `problems` Jira's reasons. */
+  createIssues(issues: readonly NewIssue[]): Promise<{ readonly keys: readonly string[]; readonly problems: readonly string[] }>;
   /** Idempotent: does nothing when the link exists. */
   linkBlocks(blockerKey: string, blockedKey: string): Promise<void>;
   dueDate(key: string): Promise<string | null>;
@@ -137,6 +137,16 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
 
 const quote = (value: string) => `"${value}"`;
 
+/** Create a batch, record whatever Jira made before anything else, then refuse to go on if it made less than asked. */
+async function create(jira: SampleJira, batch: readonly NewIssue[], record: (keys: readonly string[]) => Promise<void>): Promise<readonly string[]> {
+  const { keys, problems } = await jira.createIssues(batch);
+  if (keys.length > 0) await record(keys);
+  if (keys.length < batch.length) {
+    throw new SampleError(`Jira created ${keys.length} of ${batch.length} sample issues: ${problems.join(" ") || "it gave no reason"}`);
+  }
+  return keys;
+}
+
 export async function loadSample(deps: SampleDeps, request: { projectKey: string; owner: string }): Promise<void> {
   const { jira, samples } = deps;
   const existing = await samples.loadSample();
@@ -168,12 +178,10 @@ export async function loadSample(deps: SampleDeps, request: { projectKey: string
   for (const epic of SAMPLE_EPICS) {
     let epicKey = state.epics[epic.id];
     if (epicKey === undefined) {
-      const [created] = await jira.createIssues([
-        { projectKey, typeId: types.epic, summary: `${epic.summary} (sample)`, labels: [SAMPLE_LABEL], dueDate: sampleDueDate(loadDay) },
-      ]);
+      const newEpic = { projectKey, typeId: types.epic, summary: `${epic.summary} (sample)`, labels: [SAMPLE_LABEL], dueDate: sampleDueDate(loadDay) };
+      const [created] = await create(jira, [newEpic], (keys) => save({ ...state, epics: { ...state.epics, [epic.id]: keys[0] } }));
       if (created === undefined) throw new Error(`Jira created no epic for ${epic.summary}`);
       epicKey = created;
-      await save({ ...state, epics: { ...state.epics, [epic.id]: epicKey } });
     }
     const have = state.children[epic.id] ?? [];
     const missing = Array.from({ length: Math.max(0, epic.children - have.length) }, (_, i): NewIssue => {
@@ -187,14 +195,12 @@ export async function loadSample(deps: SampleDeps, request: { projectKey: string
       };
     });
     for (const batch of chunks(missing, BATCH)) {
-      const keys = await jira.createIssues(batch);
-      await save({ ...state, children: { ...state.children, [epic.id]: [...(state.children[epic.id] ?? []), ...keys] } });
+      await create(jira, batch, (keys) => save({ ...state, children: { ...state.children, [epic.id]: [...(state.children[epic.id] ?? []), ...keys] } }));
     }
-    if (epic.openBlockers > 0 && state.blockers.length === 0) {
-      const blockers = await jira.createIssues(
-        Array.from({ length: epic.openBlockers }, () => ({ projectKey, typeId: types.child, summary: "Vendor contract signature (sample blocker)", labels: [SAMPLE_LABEL] })),
-      );
-      await save({ ...state, blockers });
+    const blockersMissing = epic.openBlockers - state.blockers.length;
+    if (blockersMissing > 0) {
+      const blocker = { projectKey, typeId: types.child, summary: "Vendor contract signature (sample blocker)", labels: [SAMPLE_LABEL] };
+      await create(jira, Array.from({ length: blockersMissing }, () => blocker), (keys) => save({ ...state, blockers: [...state.blockers, ...keys] }));
     }
     if (epic.openBlockers > 0) for (const blocker of state.blockers) await jira.linkBlocks(blocker, epicKey);
   }
@@ -272,8 +278,7 @@ async function playStep(deps: SampleDeps, start: SampleState, step: StoryStep): 
       labels: [SAMPLE_LABEL],
     }));
     for (const batch of chunks(missing, BATCH)) {
-      const keys = await jira.createIssues(batch);
-      await save({ ...state, added: { ...state.added, [slot]: [...(state.added[slot] ?? []), ...keys] } });
+      await create(jira, batch, (keys) => save({ ...state, added: { ...state.added, [slot]: [...(state.added[slot] ?? []), ...keys] } }));
     }
   }
 

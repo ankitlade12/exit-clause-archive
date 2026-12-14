@@ -1,6 +1,6 @@
 /** The Forge side of the Jira reader: each typed request becomes an escaped route, called as the app or as the user. */
 import { asApp, asUser, route, type APIResponse } from "@forge/api";
-import type { JiraCall, JiraRequest } from "./reader";
+import type { JiraCall, JiraRequest } from "./requests";
 
 const PAGE_SIZE = "100";
 const JSON_HEADERS = { Accept: "application/json", "Content-Type": "application/json" };
@@ -39,6 +39,28 @@ function send(requestJira: ReturnType<typeof asApp>["requestJira"], request: Jir
       return requestJira(route`/rest/api/3/field`, { headers: JSON_HEADERS });
     case "comment":
       return requestJira(route`/rest/api/3/issue/${request.key}/comment`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ body: request.body }) });
+    case "project":
+      return requestJira(route`/rest/api/3/project/${request.key}`, { headers: JSON_HEADERS });
+    case "projects":
+      return requestJira(route`/rest/api/3/project/search?${new URLSearchParams({ typeKey: "software", orderBy: "name", maxResults: "50" })}`, { headers: JSON_HEADERS });
+    case "createIssues":
+      return requestJira(route`/rest/api/3/issue/bulk`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ issueUpdates: request.issueUpdates }) });
+    case "createLink":
+      return requestJira(route`/rest/api/3/issueLink`, {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ type: { name: "Blocks" }, inwardIssue: { key: request.blocker }, outwardIssue: { key: request.blocked } }),
+      });
+    case "deleteLink":
+      return requestJira(route`/rest/api/3/issueLink/${request.id}`, { method: "DELETE", headers: JSON_HEADERS });
+    case "editIssue":
+      return requestJira(route`/rest/api/3/issue/${request.key}`, { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ fields: request.fields }) });
+    case "transitions":
+      return requestJira(route`/rest/api/3/issue/${request.key}/transitions`, { headers: JSON_HEADERS });
+    case "transition":
+      return requestJira(route`/rest/api/3/issue/${request.key}/transitions`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ transition: { id: request.id } }) });
+    case "deleteIssue":
+      return requestJira(route`/rest/api/3/issue/${request.key}`, { method: "DELETE", headers: JSON_HEADERS });
   }
 }
 
