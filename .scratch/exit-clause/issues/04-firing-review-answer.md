@@ -11,3 +11,7 @@
 - [ ] Stop closes the clause; checks stop
 - [ ] Ignored shows after five working days; late answers are marked late
 - [ ] Check runner tests with in-memory fakes cover the above
+
+## Comments
+
+- 2026-12-14: Code complete and tested with in-memory fakes: one firing and one comment per crossing (notice claims), Owner-only answers with a reason, stop closes the clause, ignored and late from the computed deadline, inline review in the panel. Waiting on deploy for the on-site check.

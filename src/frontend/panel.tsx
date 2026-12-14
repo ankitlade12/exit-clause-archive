@@ -9,20 +9,23 @@ import ForgeReconciler, {
   LoadingButton,
   Lozenge,
   ProgressBar,
+  RadioGroup,
   SectionMessage,
   Select,
   Stack,
   Text,
+  TextArea,
   Textfield,
   User,
 } from "@forge/react";
 import { call } from "./call";
 import type { ClauseView, ConditionView, FiringView, PanelState } from "../app/view";
+import type { AnswerKind } from "../domain/clause";
 import type { Condition, ConditionType } from "../domain/condition";
 import { describeCondition } from "../domain/describe";
 
 type SaveResult = { ok: true; draft: Condition[] } | { ok: false; problems: string[] };
-type SealResult = { ok: true; panel: PanelState } | { ok: false; problems: string[] };
+type ActionResponse = { ok: true; panel: PanelState } | { ok: false; problems: string[] };
 type Problems = { title: string; items: readonly string[] };
 
 const STATE: Record<ConditionView["state"], { label: string; appearance: "default" | "moved" | "removed" }> = {
@@ -147,7 +150,7 @@ function DraftEditor({ initial, onSealed }: { initial: readonly Condition[]; onS
   const seal = async () => {
     setSealing(true);
     try {
-      const result = await call<SealResult>("seal", { conditions: draft });
+      const result = await call<ActionResponse>("seal", { conditions: draft });
       if (result.ok) onSealed(result.panel);
       else setProblems({ title: "Not sealed yet", items: result.problems });
     } catch {
@@ -236,29 +239,117 @@ function ConditionRow({ condition }: { condition: ConditionView }) {
   );
 }
 
-/** Open and ignored firings lead the panel: a fired condition is a decision waiting, and silence is never hidden. */
-function FiringNotice({ firing }: { firing: FiringView }) {
-  if (firing.ignoredAt !== null) {
-    return (
-      <SectionMessage appearance="error" title={`Ignored: ${firing.description}`}>
-        <Text>
-          Fired {day(firing.firedAt)}. {firing.reading}. No answer came by {day(firing.answerBy)}, so the ledger records it as
-          ignored. An answer can still be given; it counts as late.
-        </Text>
-      </SectionMessage>
-    );
-  }
+const KIND_OPTIONS = [
+  { name: "kind", value: "continue", label: "Continue: keep going, and set the level at which to look again" },
+  { name: "kind", value: "change", label: "Change: keep going with a changed plan, optionally at a new level" },
+  { name: "kind", value: "stop", label: "Stop: stop this epic; the clause closes and its checks end" },
+];
+const KIND_LABEL: Record<AnswerKind, string> = { continue: "Continue", change: "Change", stop: "Stop" };
+const ANSWER_KINDS: readonly AnswerKind[] = ["continue", "change", "stop"];
+
+/** The Owner's answer, inline under the firing it answers: evidence stays in view while deciding. */
+function ReviewForm({ firing, condition, onAnswered, onCancel }: { firing: FiringView; condition: Condition; onAnswered: (panel: PanelState) => void; onCancel: () => void }) {
+  const [kind, setKind] = useState<AnswerKind | undefined>(undefined);
+  const [reason, setReason] = useState("");
+  const [values, setValues] = useState<ConditionInput>(() => toInput(condition));
+  const [problems, setProblems] = useState<Problems | undefined>(undefined);
+  const [sending, setSending] = useState(false);
+
+  const submit = async () => {
+    if (kind === undefined) {
+      setProblems({ title: "Not answered yet", items: ["Choose continue, change or stop"] });
+      return;
+    }
+    // Continue always sets a new level; change sends one only when the Owner edited it.
+    const levelEdited = JSON.stringify(values) !== JSON.stringify(toInput(condition));
+    const sendLevel = kind === "continue" || (kind === "change" && levelEdited);
+    setSending(true);
+    try {
+      const result = await call<ActionResponse>("answer", { firingId: firing.id, kind, reason, ...(sendLevel ? { lookAgainAt: values } : {}) });
+      if (result.ok) onAnswered(result.panel);
+      else setProblems({ title: "Not answered yet", items: result.problems });
+    } catch {
+      setProblems({ title: "Not answered yet", items: ["The answer was not recorded. Check your connection and try again."] });
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
-    <SectionMessage appearance="warning" title={`Fired: ${firing.description}`}>
-      <Text>
-        Fired {day(firing.firedAt)}. {firing.reading}. The Owner answers continue, change or stop by {day(firing.answerBy)};
-        without an answer it is recorded as ignored.
-      </Text>
-    </SectionMessage>
+    <Stack space="space.150">
+      <RadioGroup name="kind" options={KIND_OPTIONS} value={kind ?? null} onChange={(e) => setKind(ANSWER_KINDS.find((k) => k === e.target.value))} />
+      {kind !== undefined && kind !== "stop" && (
+        <Stack space="space.050">
+          <Text size="small" color="color.text.subtle">
+            {kind === "continue" ? "Look again when the condition passes this level, beyond the value that fired:" : "Optionally, a new level at which to look again:"}
+          </Text>
+          <NewConditionFields type={condition.type} values={values} set={(key, value) => setValues({ ...values, [key]: value })} />
+        </Stack>
+      )}
+      <Box>
+        <Label labelFor="reason">Reason, posted on the epic</Label>
+        <TextArea id="reason" value={reason} onChange={(e) => setReason(String(e.target.value ?? ""))} />
+      </Box>
+      <ProblemList problems={problems} />
+      <Inline space="space.100">
+        <LoadingButton appearance="primary" isLoading={sending} onClick={submit}>
+          Record answer
+        </LoadingButton>
+        <Button appearance="subtle" isDisabled={sending} onClick={onCancel}>
+          Cancel
+        </Button>
+      </Inline>
+    </Stack>
   );
 }
 
-function SealedView({ clause, checking, onCheck }: { clause: ClauseView; checking: boolean; onCheck: () => void }) {
+/** Open and ignored firings lead the panel: a fired condition is a decision waiting, and silence is never hidden. */
+function FiringNotice({ firing, isOwner, onReview }: { firing: FiringView; isOwner: boolean; onReview: (() => void) | undefined }) {
+  const ignored = firing.ignoredAt !== null;
+  return (
+    <Stack space="space.100">
+      <SectionMessage appearance={ignored ? "error" : "warning"} title={`${ignored ? "Ignored" : "Fired"}: ${firing.description}`}>
+        <Text>
+          {ignored
+            ? `Fired ${day(firing.firedAt)}. ${firing.reading}. No answer came by ${day(firing.answerBy)}, so it is recorded as ignored. An answer can still be given; it counts as late.`
+            : `Fired ${day(firing.firedAt)}. ${firing.reading}. The Owner answers continue, change or stop by ${day(firing.answerBy)}; without an answer it is recorded as ignored.`}
+        </Text>
+      </SectionMessage>
+      {isOwner && onReview !== undefined && (
+        <Inline>
+          <Button appearance="primary" onClick={onReview}>
+            Review and answer
+          </Button>
+        </Inline>
+      )}
+    </Stack>
+  );
+}
+
+function AnswerList({ firings }: { firings: readonly FiringView[] }) {
+  const answered = firings.flatMap((f) => (f.answer !== null && f.answer.settledBy === undefined ? [{ ...f, answer: f.answer }] : []));
+  if (answered.length === 0) return null;
+  return (
+    <Stack space="space.100">
+      <Heading size="xsmall">Answers</Heading>
+      {answered.map((f) => (
+        <Stack key={f.id} space="space.025">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Lozenge>{KIND_LABEL[f.answer.kind]}</Lozenge>
+            {f.answer.late && <Lozenge appearance="moved">Late</Lozenge>}
+            <Text size="small" color="color.text.subtle">
+              {day(f.answer.at)}, on: {f.description}
+            </Text>
+          </Inline>
+          <Text size="small">{f.answer.reason}</Text>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
+function SealedView({ clause, checking, onCheck, onChange }: { clause: ClauseView; checking: boolean; onCheck: () => void; onChange: (panel: PanelState) => void }) {
+  const [reviewing, setReviewing] = useState<string | undefined>(undefined);
   const waiting = clause.firings.filter((f) => f.answer === null);
   const stopped = clause.status === "stopped";
   return (
@@ -278,15 +369,33 @@ function SealedView({ clause, checking, onCheck }: { clause: ClauseView; checkin
         </Inline>
       </Stack>
 
-      {waiting.map((firing) => (
-        <FiringNotice key={firing.id} firing={firing} />
-      ))}
+      {waiting.map((firing) => {
+        const condition = clause.sealed.find((c) => c.id === firing.conditionId);
+        return reviewing === firing.id && condition !== undefined ? (
+          <Stack key={firing.id} space="space.100">
+            <FiringNotice firing={firing} isOwner={clause.isOwner} onReview={undefined} />
+            <ReviewForm
+              firing={firing}
+              condition={condition}
+              onCancel={() => setReviewing(undefined)}
+              onAnswered={(panel) => {
+                setReviewing(undefined);
+                onChange(panel);
+              }}
+            />
+          </Stack>
+        ) : (
+          <FiringNotice key={firing.id} firing={firing} isOwner={clause.isOwner} onReview={reviewing === undefined ? () => setReviewing(firing.id) : undefined} />
+        );
+      })}
 
       <Stack space="space.200">
         {clause.conditions.map((condition) => (
           <ConditionRow key={condition.id} condition={condition} />
         ))}
       </Stack>
+
+      <AnswerList firings={clause.firings} />
 
       {!stopped && (
         <Inline space="space.100" alignBlock="center" spread="space-between">
@@ -343,7 +452,7 @@ function Panel() {
   const drafting = clause === null || clause.status === "stopped";
   return (
     <Stack space="space.300">
-      {clause !== null && <SealedView clause={clause} checking={checking} onCheck={checkNow} />}
+      {clause !== null && <SealedView clause={clause} checking={checking} onCheck={checkNow} onChange={setPanel} />}
       {checkError !== undefined && (
         <SectionMessage appearance="error">
           <Text>{checkError}</Text>

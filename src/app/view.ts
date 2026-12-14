@@ -1,6 +1,6 @@
 /** The panel's view of a sealed clause: plain data, worded on the server so the panel and epic comments say the same. */
 import { answerDeadline, markIgnored, type Answer, type SealedClause } from "../domain/clause";
-import type { Condition } from "../domain/condition";
+import type { Condition, ConditionType } from "../domain/condition";
 import { describeCondition, describeReading } from "../domain/describe";
 import type { Reading, State } from "../domain/evaluate";
 import { restoreClause, type CheckResult, type ClauseHistory } from "../domain/history";
@@ -19,6 +19,7 @@ export interface ConditionView {
 export interface FiringView {
   readonly id: string;
   readonly conditionId: string;
+  readonly type: ConditionType;
   readonly description: string;
   readonly firedAt: string;
   readonly reading: string;
@@ -39,6 +40,8 @@ export interface ClauseView {
   readonly childCountAtSeal: number;
   readonly dueDateAtSeal: string | null;
   readonly conditions: readonly ConditionView[];
+  /** The conditions as sealed (and since amended or re-armed), for the look-again and amend forms. */
+  readonly sealed: readonly Condition[];
   readonly lastCheckedAt: string | null;
   /** No check yet today on the clause's clock, so opening the panel should run one. */
   readonly stale: boolean;
@@ -68,6 +71,7 @@ export function clauseView(history: ClauseHistory, now: Date, viewer: string): C
     childCountAtSeal: clause.baseline.childCount,
     dueDateAtSeal: clause.baseline.dueDate ?? null,
     conditions: clause.conditions.map((c) => conditionView(c, clause, latest?.readings.find((r) => r.conditionId === c.id))),
+    sealed: clause.conditions,
     lastCheckedAt: latest?.checkedAt ?? null,
     stale: clause.status === "sealed" && latest?.checkDay !== checkDayOf(now),
     firings: clause.firings.flatMap((f) => {
@@ -77,6 +81,7 @@ export function clauseView(history: ClauseHistory, now: Date, viewer: string): C
         {
           id: f.id,
           conditionId: f.conditionId,
+          type: condition.type,
           description: describeCondition(condition),
           firedAt: f.firedAt,
           reading: describeReading(condition, f.reading),

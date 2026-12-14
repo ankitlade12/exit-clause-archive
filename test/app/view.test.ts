@@ -32,6 +32,7 @@ describe("the panel's view of a sealed clause", () => {
   it("shows each condition's state and latest reading in words, or why it could not be checked", () => {
     const view = clauseView(history, new Date("2026-12-02T12:00:00.000Z"), "owner-1");
     expect(view).toMatchObject({ clauseId: "APP-1~1", status: "sealed", owner: "owner-1", team: "Payments", isOwner: true, childCountAtSeal: 20, dueDateAtSeal: "2027-01-10" });
+    expect(view.sealed).toEqual([scope, churn]);
     expect(view.conditions).toEqual([
       { id: "c1", description: "Child items grow more than 30% after sealing", state: "fired", reading: "Grew 40% since the seal: 20 child items then, 28 now", progress: 1.33 },
       { id: "c2", description: "The due date moves 3 or more times after sealing", state: "unmeasured", reading: "Could not check: Jira asked the app to slow down", progress: null },
@@ -50,6 +51,7 @@ describe("the panel's view of a sealed clause", () => {
       {
         id: "c1#1",
         conditionId: "c1",
+        type: "scopeGrowth",
         description: "Child items grow more than 30% after sealing",
         firedAt: "2026-12-02T09:00:00.000Z",
         reading: "Grew 40% since the seal: 20 child items then, 28 now",
