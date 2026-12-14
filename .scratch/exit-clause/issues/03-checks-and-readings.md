@@ -10,3 +10,7 @@
 - [ ] Running a check twice on the same day changes nothing
 - [ ] Panel shows last-check time and a Check now button
 - [ ] Daily trigger declared with a 900 s timeout and verified on the demo site
+
+## Comments
+
+- 2026-12-14: Code complete and tested with in-memory fakes and documented REST shapes (see `docs/worklog.md`). Waiting on deploy: verify on the demo site after `npx forge login`, and re-record the Jira fixtures there.

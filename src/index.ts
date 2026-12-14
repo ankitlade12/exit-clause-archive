@@ -1,7 +1,7 @@
 import Resolver from "@forge/resolver";
 import { checkAll, checkClause } from "./app/check";
 import { sealClause } from "./app/seal";
-import { clauseView, type ClauseView } from "./app/view";
+import { clauseView, type PanelState } from "./app/view";
 import type { Condition } from "./domain/condition";
 import { parseConditions } from "./domain/parse";
 import { jiraAs } from "./jira/forge";
@@ -12,13 +12,6 @@ import { saveDraft } from "./store/drafts";
 interface IssueContext {
   readonly accountId: string;
   readonly extension: { readonly issue: { readonly key: string } };
-}
-
-export interface PanelState {
-  readonly epicKey: string;
-  /** The epic's newest clause, sealed or stopped; null before the first seal. */
-  readonly clause: ClauseView | null;
-  readonly draft: readonly Condition[];
 }
 
 /** The clause's own clock. Real time until the sample clock arrives (ticket 07). */

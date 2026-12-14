@@ -45,6 +45,14 @@ export interface ClauseView {
   readonly firings: readonly FiringView[];
 }
 
+/** Everything the epic panel shows. */
+export interface PanelState {
+  readonly epicKey: string;
+  /** The epic's newest clause, sealed or stopped; null before the first seal. */
+  readonly clause: ClauseView | null;
+  readonly draft: readonly Condition[];
+}
+
 /** `now` is the clause's own clock; `viewer` is the account looking at the panel. */
 export function clauseView(history: ClauseHistory, now: Date, viewer: string): ClauseView {
   const clause = markIgnored(restoreClause(history), now.toISOString());

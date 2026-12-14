@@ -10,3 +10,7 @@
 - [ ] Sealed view shows Conditions, Baseline, Owner and Team
 - [ ] Only the Owner sees amend and answer controls later
 - [ ] Refusal message for zero children
+
+## Comments
+
+- 2026-12-14: Code complete and tested with in-memory fakes and documented REST shapes (see `docs/worklog.md`). Waiting on deploy: verify on the demo site after `npx forge login`, and re-record the Jira fixtures there.
