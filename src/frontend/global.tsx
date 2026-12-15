@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import ForgeReconciler, { DynamicTable, EmptyState, Heading, SectionMessage, Stack, Tab, TabList, TabPanel, Tabs, Text } from "@forge/react";
+import ForgeReconciler, { Box, DynamicTable, EmptyState, Heading, SectionMessage, Stack, Tab, TabList, TabPanel, Tabs, Text } from "@forge/react";
 import { call } from "./call";
 import { SampleData } from "./sample";
 import type { LedgerView } from "../app/ledger";
@@ -98,18 +98,25 @@ function Ledger() {
   );
 }
 
+/** Space between the tab underline and each panel's content. */
+const PANEL_TOP = "space.300";
+
 function GlobalPage() {
+  // UI Kit keeps every panel mounted, so the ledger mounts only while shown: each visit reloads it after the sample clock moves.
+  const [tab, setTab] = useState(0);
   return (
-    <Tabs id="exit-clause-tabs">
+    <Tabs id="exit-clause-tabs" selected={tab} onChange={(index) => setTab(index)}>
       <TabList>
         <Tab>Ledger</Tab>
         <Tab>Sample data</Tab>
       </TabList>
       <TabPanel>
-        <Ledger />
+        <Box paddingBlockStart={PANEL_TOP}>{tab === 0 && <Ledger />}</Box>
       </TabPanel>
       <TabPanel>
-        <SampleData />
+        <Box paddingBlockStart={PANEL_TOP}>
+          <SampleData />
+        </Box>
       </TabPanel>
     </Tabs>
   );
