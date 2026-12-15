@@ -77,8 +77,8 @@ Goal health from Atlassian Goals and Teamwork Graph, conditions on Confluence de
 The app needs Jira with Rovo, and installing it needs a site admin.
 
 1. Install Exit Clause with the installation link (Jira only).
-2. Open **Apps > Exit Clause**, then the **Sample data** tab. Choose a Jira software project and select **Load sample data**. Loading takes about a minute and creates four sample epics, each labelled exit-clause-sample.
-3. Open the **Mobile onboarding** epic from the Sample data tab. If the epic shows no Exit Clause panel, select the Exit Clause button under the epic's title. As a site admin you can then choose **Show for all work items** from the panel's ••• menu, so the panel appears on every epic.
+2. Open **Apps > Exit Clause**, then the **Sample data** tab. Choose a Jira software project, team-managed or company-managed, and select **Load sample data**. Loading takes about a minute and creates four sample epics, each labelled exit-clause-sample.
+3. Open the **Mobile onboarding** epic from the Sample data tab. If the epic shows no Exit Clause panel, select the **Apps** button under the epic's title, then **Exit Clause**. As a site admin you can then choose **Show for all work items** from the panel's ••• menu, so the panel appears on every epic in that space.
 4. In the panel, select **Write conditions with Rovo** and describe the clause in your own words, for example "Rethink this if it grows more than 30% or the forecast slips past June 30, 2027". Rovo shows the conditions it will save; select **Confirm selected**, and the draft appears in the panel within a few seconds. You can also add conditions with the form. Then select **Seal exit clause**.
 5. Optionally, select **Amend conditions**, raise a level and give a reason. The amendment log records it as a moved goalpost.
 6. On the Sample data tab, select **Advance one week**; it takes up to a minute. Planted conditions fire on the sample epics, and each firing posts an epic comment that mentions the Owner. The Mobile epic grows from 21 to 29 child items, 38% above the seal.
