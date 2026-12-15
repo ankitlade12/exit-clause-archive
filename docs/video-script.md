@@ -22,8 +22,8 @@ The video opens on the site's real overdue epics, then follows one epic, Mobile,
 | 2:25 to 3:05 | Select **Review and answer**, then **Draft brief with Rovo**. The agent's brief cites the stored evidence. | The review opens with the evidence in view. Rovo drafts a brief from that evidence only. It drafts; it never decides. |
 | 3:05 to 3:35 | Choose **Change**, write "Cutting offline mode; look again at 50%", and send. The panel shows the answer. | The Owner answers continue, change or stop, with a reason, within five working days. A real decision, on the record. |
 | 3:35 to 3:55 | Select **Advance one week** again. Checkout shows a firing marked ignored. | Firings nobody answers are not forgotten. After five working days they are marked ignored. |
-| 3:55 to 4:25 | The **Ledger** tab, by team: fired, answered on time, ignored, moved goalposts. | Leaders see which commitments still hold, team by team. |
-| 4:25 to 4:45 | The panel and the ledger side by side | Exit Clause runs on Forge: a UI Kit panel and page, a Rovo agent with three actions, Forge SQL and a daily scheduled check. Every big decision gets an exit clause. |
+| 3:55 to 4:25 | The **Ledger** tab. Its first line reads "33% follow-through: 1 of 3 firings answered within five working days, 2 ignored", then the table by team: fired, answered on time, ignored, moved goalposts. | Alerts are cheap; answers are rare. The ledger shows which teams keep the promises they made, without naming anyone. Here, one in three. |
+| 4:25 to 4:45 | The panel and the ledger side by side | Exit Clause runs on Forge: a UI Kit panel and page, a Rovo agent with four actions, Forge SQL and a daily scheduled check. Every big decision gets an exit clause. |
 
 ## Check before uploading
 

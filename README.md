@@ -7,10 +7,10 @@ A team writes, before work starts, the conditions under which it will stop and l
 ## How it works
 
 - **Epic panel (UI Kit):** draft one to three conditions (scope growth, forecast slip, date churn, blocker age, custom JQL count), seal them, see each condition's state and reading in words, answer firings, and amend with a reason.
-- **Rovo agent:** turns plain language into conditions through the same validation as the form, and drafts review briefs from stored evidence. The agent drafts; only code measures and fires, and only the Owner seals or answers (ADR 0002).
+- **Rovo agent:** turns plain language into conditions through the same validation as the form, finds overdue epics with no exit clause and drafts on the one the user picks (only an epic they can see), and drafts review briefs from stored evidence. The agent drafts; only code measures and fires, and only the Owner seals or answers (ADR 0002).
 - **Daily check (scheduled trigger):** measures every open clause; a firing is keyed to its condition and crossing, so it fires once (ADR 0001).
 - **Forge SQL:** clauses are stored as numbered events and replayed to rebuild state; racing actions collide instead of overwriting (ADR 0008).
-- **Global page:** an Overdue epics tab that lists open epics past their due date with no exit clause, searched as the viewer (an overdue epic's panel also says how far past due it is); the Ledger; and a Sample data tab that loads four sample epics and advances a sample clock through a 21-day story (ADR 0004). Sample jobs run on an async events queue.
+- **Global page:** an Overdue epics tab that lists open epics past their due date with no exit clause, searched as the viewer (an overdue epic's panel also says how far past due it is); the Ledger, which leads with the follow-through rate; and a Sample data tab that loads four sample epics and advances a sample clock through a 21-day story (ADR 0004). Sample jobs run on an async events queue.
 
 The domain language is in [GLOSSARY.md](GLOSSARY.md); decisions are in [docs/adr/](docs/adr/).
 
