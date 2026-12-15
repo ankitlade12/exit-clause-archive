@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from "react";
-import ForgeReconciler, { Box, DynamicTable, EmptyState, Heading, Link, Lozenge, SectionMessage, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, xcss } from "@forge/react";
+import ForgeReconciler, { Box, Button, DynamicTable, EmptyState, Heading, Link, Lozenge, SectionMessage, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, xcss } from "@forge/react";
+import { rovo } from "@forge/bridge";
 import { call } from "./call";
+import { AGENT, useRovo } from "./rovo";
 import { SampleData } from "./sample";
 import type { LedgerView } from "../app/ledger";
 import type { OverdueView } from "../app/overdue";
 import type { LedgerRow } from "../domain/clause";
+import { describeLedger } from "../domain/describe";
 import type { OverdueEpic } from "../domain/overdue";
 
 const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
@@ -64,6 +67,7 @@ function OverdueTable({ epics }: { epics: readonly OverdueEpic[] }) {
 
 function OverdueEpics() {
   const [view, setView] = useState<OverdueView | undefined>(undefined);
+  const rovoEnabled = useRovo();
 
   useEffect(() => {
     call<OverdueView>("getOverdue")
@@ -121,6 +125,13 @@ function OverdueEpics() {
           Open an epic to write its exit clause in the Exit Clause panel; if the panel is not showing, open it from the Apps button under the
           epic&apos;s title.
         </Text>
+        {rovoEnabled && (
+          <Box>
+            <Button onClick={() => void rovo.open({ ...AGENT, prompt: "Which overdue epics have no exit clause? Help me write one for the epic that needs it most." })}>
+              Ask Rovo where to start
+            </Button>
+          </Box>
+        )}
       </Stack>
       <OverdueTable epics={view.epics} />
       {view.more && <Text color="color.text.subtle">Jira holds more overdue epics than one search returns; these are the longest overdue.</Text>}
@@ -149,6 +160,16 @@ function LedgerTable({ rows, groupHeading }: { rows: readonly LedgerRow[]; group
         cells: [{ key: "group", content: row.group }, ...COLUMNS.map(([key, , value]) => ({ key, content: value(row) }))],
       }))}
     />
+  );
+}
+
+/** One sentence over every team, leading with follow-through: the number the ledger exists for. */
+function LedgerSummary({ row }: { row: LedgerRow }) {
+  const { headline, detail } = describeLedger(row);
+  return (
+    <Text>
+      <Strong>{headline}</Strong> {detail}
+    </Text>
   );
 }
 
@@ -191,21 +212,22 @@ function Ledger() {
     );
   }
 
-  const fired = view.byTeam.reduce((sum, row) => sum + row.fired, 0);
   return (
     <Stack space="space.400">
       {intro}
-      {view.clauses === 0 ? (
+      {view.overall === null ? (
         <EmptyState
           header="No sealed exit clauses yet"
           description="Open any epic, write an exit clause in its Exit Clause panel and seal it; its conditions are checked every day, and the first firing shows here. To see the whole loop in minutes, load the sample data from the Sample data tab."
         />
       ) : (
         <Stack space="space.400">
-          {fired === 0 && (
+          {view.overall.fired === 0 ? (
             <SectionMessage appearance="information">
               <Text>No condition has fired yet. Every sealed condition is checked daily; a firing appears here as soon as one crosses its level.</Text>
             </SectionMessage>
+          ) : (
+            <LedgerSummary row={view.overall} />
           )}
           <Stack space="space.150">
             <Heading size="small">By team</Heading>

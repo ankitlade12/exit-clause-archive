@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { describeCondition, describeReading } from "../../src/domain/describe";
+import type { LedgerRow } from "../../src/domain/clause";
+import { describeCondition, describeLedger, describeReading } from "../../src/domain/describe";
 import type { Reading } from "../../src/domain/evaluate";
 
 it("says each condition in the words a team would use", () => {
@@ -48,5 +49,37 @@ describe("the current reading, in words", () => {
     expect(describeReading({ id: "c1", type: "scopeGrowth", threshold: 0.3 }, reading("", { reason: "Jira asked the app to slow down" }, "unmeasured"))).toBe(
       "Could not check: Jira asked the app to slow down",
     );
+  });
+});
+
+describe("the ledger's summary, in words", () => {
+  const row = (over: Partial<LedgerRow>): LedgerRow => ({
+    group: "All teams",
+    fired: 5,
+    answeredOnTime: 1,
+    ignored: 2,
+    awaiting: 2,
+    movedGoalposts: 1,
+    answers: { continue: 0, change: 1, stop: 0 },
+    followThrough: 1 / 3,
+    ...over,
+  });
+
+  it("leads with follow-through, then what is still open and how often goalposts moved", () => {
+    expect(describeLedger(row({}))).toEqual({
+      headline: "33% follow-through: 1 of 3 firings answered within five working days, 2 ignored.",
+      detail: "5 conditions fired in all, and 2 still await an answer. Goalposts moved once.",
+    });
+  });
+
+  it("says when no firing has reached its five working days yet", () => {
+    expect(describeLedger(row({ fired: 1, answeredOnTime: 0, ignored: 0, awaiting: 1, movedGoalposts: 0, followThrough: null }))).toEqual({
+      headline: "1 condition fired, still within its five working days.",
+      detail: "No goalposts moved.",
+    });
+  });
+
+  it("counts moved goalposts past two", () => {
+    expect(describeLedger(row({ awaiting: 0, fired: 3, movedGoalposts: 3 })).detail).toBe("3 conditions fired in all. Goalposts moved 3 times.");
   });
 });

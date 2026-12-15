@@ -1,3 +1,4 @@
+import type { LedgerRow } from "./clause";
 import type { Condition } from "./condition";
 import type { Reading } from "./evaluate";
 
@@ -41,4 +42,19 @@ export function describeReading(condition: Condition, reading: Reading): string 
       return reading.state === "fired" ? late : `${late}; it fires if still late at the next daily check`;
     }
   }
+}
+
+const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
+
+/** The ledger's summary of a group, leading with follow-through. Counts only: no person is named. */
+export function describeLedger(row: LedgerRow): { readonly headline: string; readonly detail: string } {
+  const moved = row.movedGoalposts === 0 ? "No goalposts moved." : `Goalposts moved ${times(row.movedGoalposts)}.`;
+  if (row.followThrough === null) {
+    return { headline: `${plural(row.fired, "condition")} fired, still within ${row.fired === 1 ? "its" : "their"} five working days.`, detail: moved };
+  }
+  const open = row.awaiting === 0 ? "" : `, and ${row.awaiting} still ${row.awaiting === 1 ? "awaits" : "await"} an answer`;
+  return {
+    headline: `${Math.round(row.followThrough * 100)}% follow-through: ${row.answeredOnTime} of ${plural(row.answeredOnTime + row.ignored, "firing")} answered within five working days, ${row.ignored} ignored.`,
+    detail: `${plural(row.fired, "condition")} fired in all${open}. ${moved}`,
+  };
 }

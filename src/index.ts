@@ -1,7 +1,7 @@
 import { Queue } from "@forge/events";
 import Resolver from "@forge/resolver";
 import { amendClause, answerClause, type ActionResult } from "./app/actions";
-import { clauseForAgent, firingEvidence, proposeConditions, type AgentClause, type AgentContext, type FiringEvidence, type ProposeResult } from "./app/agent";
+import { clauseForAgent, epicForProposal, firingEvidence, overdueForAgent, proposeConditions, type AgentClause, type AgentContext, type FiringEvidence, type ProposeResult } from "./app/agent";
 import { checkAll, checkClause } from "./app/check";
 import { loadLedger } from "./app/ledger";
 import { sendNotices } from "./app/notices";
@@ -270,6 +270,7 @@ export async function dailyCheck(): Promise<void> {
 /** What a Rovo action receives: the model's inputs, plus a context the platform sets (trusted) with the issue in view. */
 interface ActionPayload {
   readonly conditions?: unknown;
+  readonly epicKey?: unknown;
   readonly firingId?: unknown;
   readonly context?: { readonly jira?: { readonly issueKey?: string } };
 }
@@ -277,25 +278,32 @@ interface ActionContext {
   readonly principal?: { readonly accountId?: string };
 }
 
-async function agentContext(payload: ActionPayload, context: ActionContext | undefined): Promise<AgentContext & { clock: Clocks }> {
+async function agentContext(epicKey: string | undefined, context: ActionContext | undefined): Promise<AgentContext & { clock: Clocks }> {
   const clock = await clocks();
-  const epicKey = payload.context?.jira?.issueKey;
   return { epicKey, accountId: context?.principal?.accountId ?? "", now: epicKey === undefined ? new Date() : clock.nowFor(epicKey), clock };
 }
 
+/** Drafts on the epic the user names, or the one the chat was opened on; either way only an epic the user can see. */
 export async function proposeConditionsAction(payload: ActionPayload, context?: ActionContext): Promise<ProposeResult> {
-  const agent = await agentContext(payload, context);
+  const target = await epicForProposal(jiraAs("user"), payload.context?.jira?.issueKey, typeof payload.epicKey === "string" ? payload.epicKey : undefined);
+  if (!target.ok) return { ok: false, problems: [target.problem] };
+  const agent = await agentContext(target.epicKey, context);
   return proposeConditions({ store, reader: jiraReader(jiraAs("app")) }, agent, typeof payload.conditions === "string" ? payload.conditions : JSON.stringify(payload.conditions ?? null));
 }
 
+/** Searched as the user, like the Overdue epics tab. */
+export async function findOverdueEpicsAction(): Promise<Awaited<ReturnType<typeof overdueForAgent>>> {
+  return overdueForAgent(store, jiraAs("user"), new Date());
+}
+
 export async function getClauseAction(payload: ActionPayload, context?: ActionContext): Promise<AgentClause | { problem: string }> {
-  const { epicKey, now } = await agentContext(payload, context);
+  const { epicKey, now } = await agentContext(payload.context?.jira?.issueKey, context);
   if (epicKey === undefined) return { problem: "No epic in context: open Rovo from the epic's Exit Clause panel" };
   return clauseForAgent(store, epicKey, now);
 }
 
 export async function getFiringEvidenceAction(payload: ActionPayload, context?: ActionContext): Promise<{ firings: FiringEvidence[] } | { problem: string }> {
-  const { epicKey, now } = await agentContext(payload, context);
+  const { epicKey, now } = await agentContext(payload.context?.jira?.issueKey, context);
   if (epicKey === undefined) return { problem: "No epic in context: open Rovo from the epic's Exit Clause panel" };
   const firingId = typeof payload.firingId === "string" ? payload.firingId.trim() : undefined;
   return { firings: await firingEvidence(store, epicKey, firingId, now) };

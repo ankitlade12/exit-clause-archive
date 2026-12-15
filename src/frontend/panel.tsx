@@ -21,6 +21,7 @@ import ForgeReconciler, {
 } from "@forge/react";
 import { rovo } from "@forge/bridge";
 import { call } from "./call";
+import { AGENT, useRovo } from "./rovo";
 import type { AmendmentView, ClauseView, ConditionView, FiringView, PanelState } from "../app/view";
 import type { AnswerKind } from "../domain/clause";
 import type { Condition, ConditionType } from "../domain/condition";
@@ -123,23 +124,10 @@ function ProblemList({ problems }: { problems: Problems | undefined }) {
   );
 }
 
-const AGENT = { type: "forge", agentName: "Exit Clause", agentKey: "exit-clause-agent" } as const;
 type Note = { appearance: "information" | "warning"; text: string };
 /** How long the panel watches for a draft Rovo saves, after opening the chat. */
 const ROVO_WATCH_MS = 5 * 60_000;
 const ROVO_POLL_MS = 4_000;
-
-/** Rovo is not on every site (free developer sites have none), so its buttons show only where it is enabled. */
-function useRovo(): boolean {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    rovo
-      .isEnabled()
-      .then(setEnabled)
-      .catch(() => setEnabled(false));
-  }, []);
-  return enabled;
-}
 
 function DraftEditor({ epicKey, initial, onSealed }: { epicKey: string; initial: readonly Condition[]; onSealed: (panel: PanelState) => void }) {
   const [draft, setDraft] = useState<readonly Condition[]>(initial);

@@ -6,8 +6,12 @@ import { answerDeadline, markIgnored } from "../domain/clause";
 import { describeCondition, describeReading } from "../domain/describe";
 import { conditionAsFired, type Evidence } from "../domain/evaluate";
 import { restoreClause } from "../domain/history";
+import type { OverdueEpic } from "../domain/overdue";
 import { parseConditions } from "../domain/parse";
+import { issueTypeName } from "../jira/issue";
 import type { JiraReader } from "../jira/reader";
+import type { JiraCall } from "../jira/requests";
+import { loadOverdue } from "./overdue";
 import type { ClauseStore } from "./store";
 import { clauseView } from "./view";
 
@@ -42,6 +46,7 @@ export async function proposeConditions(deps: { store: ClauseStore; reader: Jira
     input = undefined;
   }
   if (!Array.isArray(input)) return refuse('conditions must be a JSON array such as [{"type":"scopeGrowth","percent":30}]');
+  if (input.length === 0) return refuse("Propose one to three conditions");
   if ((await liveClauseId(deps.store, epicKey)) !== undefined) return refuse("This epic's exit clause is already sealed; the Owner amends it in the panel, with a reason");
 
   // The server assigns ids, so a proposal cannot collide with or overwrite a condition by naming its id.
@@ -62,8 +67,43 @@ export async function proposeConditions(deps: { store: ClauseStore; reader: Jira
   return {
     ok: true,
     draft: conditions.map(describeCondition),
-    next: "The draft is saved on the epic. Ask the Owner to review it in the epic's Exit Clause panel and seal it there; only a person can seal.",
+    next: `The draft is saved on ${epicKey}. Ask the Owner to review it in that epic's Exit Clause panel and seal it there; only a person can seal.`,
   };
+}
+
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[0-9]+$/;
+
+/**
+ * The epic a proposal is for: the one the user named, else the one the chat was opened on. `call` reads as the user, so a
+ * draft only lands on an epic they can see.
+ */
+export async function epicForProposal(
+  call: JiraCall,
+  inView: string | undefined,
+  named: string | undefined,
+): Promise<{ readonly ok: true; readonly epicKey: string } | { readonly ok: false; readonly problem: string }> {
+  const key = named?.trim() || inView;
+  if (key === undefined) return { ok: false, problem: "Name the epic, such as MOBL-1, or open Rovo from the epic's Exit Clause panel" };
+  const epicKey = key.toUpperCase();
+  if (!ISSUE_KEY.test(epicKey)) return { ok: false, problem: `${key} is not an issue key such as MOBL-1` };
+  const found = await issueTypeName(call, epicKey);
+  if (!found.ok) {
+    return { ok: false, problem: found.status === 404 || found.status === 403 ? `${epicKey} does not exist, or you cannot see it` : `Jira could not read ${epicKey} (error ${found.status}); try again` };
+  }
+  return found.type === "Epic" ? { ok: true, epicKey } : { ok: false, problem: `${epicKey} is a ${found.type || "work item"}, not an epic; exit clauses go on epics` };
+}
+
+const AGENT_LIST_LIMIT = 15;
+
+/** The longest overdue epics with no exit clause, for the agent to name; `call` reads as the user. */
+export async function overdueForAgent(
+  store: ClauseStore,
+  call: JiraCall,
+  now: Date,
+): Promise<{ readonly epics: readonly OverdueEpic[]; readonly count: number; readonly atLeast: boolean } | { readonly problem: string }> {
+  const view = await loadOverdue(store, call, now);
+  if (!view.ok) return { problem: view.problem };
+  return { epics: view.epics.slice(0, AGENT_LIST_LIMIT), count: view.epics.length, atLeast: view.more };
 }
 
 export type AgentClause =

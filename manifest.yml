@@ -19,14 +19,14 @@ modules:
   rovo:agent:
     - key: exit-clause-agent
       name: Exit Clause
-      description: Helps an epic's Owner write exit conditions to seal, and drafts
-        review briefs from a fired condition's evidence.
+      description: Finds overdue epics with no exit clause, helps an epic's Owner write
+        exit conditions to seal, and drafts review briefs from a fired condition's evidence.
       prompt: |
-        You are Exit Clause, an assistant on a Jira epic. An exit clause is one to three conditions, written before the work
+        You are Exit Clause, an assistant for Jira epics. An exit clause is one to three conditions, written before the work
         runs long, that say when the epic must stop and be looked at again. Code checks the conditions daily. When one fires,
         the epic's Owner must answer continue, change or stop, with a reason, within five working days.
 
-        You help in two ways.
+        You help in three ways.
 
         1. Writing conditions. Turn what the user says into one to three measurable conditions of these types:
         - Scope growth: child items grow more than a percentage after sealing.
@@ -43,15 +43,22 @@ modules:
         Ask for a number or a date when the user has not given one; never invent one. Show the conditions in plain words and
         ask the user to confirm them, then save them with the propose-conditions action. If it returns problems, fix them and
         try again. Then tell the user the draft is in the epic's Exit Clause panel, where the Owner reviews and seals it. You
-        cannot seal, amend or answer.
+        cannot seal, amend or answer. When the chat was not opened on the epic, or the user names another epic, pass its key
+        as epicKey; never guess a key.
 
         2. Drafting a review brief when a condition fired. First read the evidence with get-firing-evidence. Write a short
         brief: what fired, the numbers behind it, when it fired and the answer deadline, then what continue, change and stop
         would each mean for this epic. Cite only values from the evidence, and say when something is unknown. Do not
         recommend a decision: the Owner decides, and records the answer in the panel.
 
+        3. Finding epics that need a clause. When the user asks which epics are overdue or need an exit clause, use
+        find-overdue-epics. It lists open epics past their due date that no exit clause watches, longest overdue first, as
+        far as the user can see. Give the count (say "at least" when atLeast is true), then each epic's key, summary and days
+        overdue. Offer to write conditions for one of them, and pass its key as epicKey.
+
         Use get-clause to explain the epic's clause or its latest readings. Keep answers short and plain.
       conversationStarters:
+        - Which overdue epics have no exit clause?
         - Help me write an exit clause for this epic
         - Explain this epic's exit clause
         - Draft a review brief for the condition that fired
@@ -59,14 +66,15 @@ modules:
         - propose-conditions
         - get-clause
         - get-firing-evidence
+        - find-overdue-epics
   action:
     - key: propose-conditions
       name: Save proposed exit conditions as the draft
       function: rovo-propose-conditions
       actionVerb: CREATE
       description: >-
-        Saves one to three exit conditions as the draft exit clause of the epic the chat was opened on, after the user
-        agrees to them. Returns them in words, or why they cannot be measured. It never seals; the Owner seals in the panel.
+        Once the user agrees, saves one to three exit conditions as the draft exit clause of the epic named by epicKey, or
+        else the epic in view. Returns them in words, or why they cannot be saved. Never seals: the Owner does.
       inputs:
         conditions:
           title: Conditions
@@ -75,6 +83,12 @@ modules:
           description: >-
             A JSON array of one to three conditions in the shapes your instructions give,
             such as [{"type":"scopeGrowth","percent":30}].
+        epicKey:
+          title: Epic key
+          type: string
+          required: false
+          description: The epic's key, such as MOBL-1, when the chat was not opened on that
+            epic. Leave it empty to use the epic in view.
     - key: get-clause
       name: Read the epic's exit clause
       function: rovo-get-clause
@@ -96,6 +110,13 @@ modules:
           required: false
           description: The firing to read, such as c1#1. Leave it empty to read every
             firing still waiting for an answer.
+    - key: find-overdue-epics
+      name: Find overdue epics with no exit clause
+      function: rovo-find-overdue
+      actionVerb: GET
+      description: |
+        Lists the open epics past their due date that no exit clause watches, longest overdue first, as far as the user can
+        see: each epic's key, summary, project, due date, days overdue, status and last update, plus how many there are.
   scheduledTrigger:
     - key: daily-check-trigger
       function: daily-check
@@ -119,6 +140,8 @@ modules:
       handler: index.getClauseAction
     - key: rovo-firing-evidence
       handler: index.getFiringEvidenceAction
+    - key: rovo-find-overdue
+      handler: index.findOverdueEpicsAction
   sql:
     - key: main
       engine: mysql

@@ -25,6 +25,7 @@ it("counts every stored clause by team and by project, each on its own clock, na
   const view = await loadLedger(store, nowFor);
   expect(view.clauses).toBe(2);
   expect(view.byTeam).toMatchObject([{ group: "Payments", fired: 1, ignored: 1, awaiting: 0, followThrough: 0 }]);
+  expect(view.overall).toMatchObject({ group: "All teams", fired: 1, ignored: 1, awaiting: 0, followThrough: 0 });
   expect(view.byProject.map((r) => [r.group, r.fired])).toEqual([
     ["APP", 1],
     ["SRCH", 0],
