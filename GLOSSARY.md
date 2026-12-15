@@ -125,6 +125,10 @@ _Avoid_: scorecard, leaderboard
 The share of a **Team**'s **Firings** answered within five working days.
 _Avoid_: compliance, score, performance
 
+**Overdue epic**:
+An open epic past its due date that no sealed, unstopped **Exit clause** watches: a commitment that came due with no decision on record. The Overdue epics tab lists the ones the viewer can see, longest overdue first, leaving out **Sample epics**.
+_Avoid_: late epic, stale epic, zombie epic
+
 ### Sample data
 
 **Sample epic**:

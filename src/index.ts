@@ -5,6 +5,7 @@ import { clauseForAgent, firingEvidence, proposeConditions, type AgentClause, ty
 import { checkAll, checkClause } from "./app/check";
 import { loadLedger } from "./app/ledger";
 import { sendNotices } from "./app/notices";
+import { loadOverdue } from "./app/overdue";
 import {
   advanceSample,
   loadSample,
@@ -169,6 +170,9 @@ resolver.define("amend", async ({ payload, context }) => {
 
 /** The ledger page: counts over every clause, each judged on its own clock. */
 resolver.define("getLedger", async () => loadLedger(store, (await clocks()).nowFor));
+
+/** Searched as the viewer, so the list holds only epics they may browse. */
+resolver.define("getOverdue", async () => loadOverdue(store, jiraAs("user"), new Date()));
 
 resolver.define("getSample", async () => {
   const [sample, job] = await Promise.all([samples.loadSample(), samples.job()]);

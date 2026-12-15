@@ -1,9 +1,132 @@
 import React, { useEffect, useState } from "react";
-import ForgeReconciler, { Box, DynamicTable, EmptyState, Heading, SectionMessage, Stack, Tab, TabList, TabPanel, Tabs, Text } from "@forge/react";
+import ForgeReconciler, { Box, DynamicTable, EmptyState, Heading, Link, Lozenge, SectionMessage, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, xcss } from "@forge/react";
 import { call } from "./call";
 import { SampleData } from "./sample";
 import type { LedgerView } from "../app/ledger";
+import type { OverdueView } from "../app/overdue";
 import type { LedgerRow } from "../domain/clause";
+import type { OverdueEpic } from "../domain/overdue";
+
+const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
+
+const OVERDUE_HEAD = {
+  cells: [
+    { key: "epic", content: "Epic" },
+    { key: "project", content: "Project" },
+    { key: "status", content: "Status" },
+    { key: "due", content: "Due" },
+    { key: "overdue", content: "Overdue" },
+    { key: "updated", content: "Last updated" },
+  ],
+};
+
+/** Dates and day counts stay on one line; the table wraps the epic's summary instead. */
+const ONE_LINE = xcss({ minWidth: "max-content" });
+const oneLine = (text: string) => (
+  <Box xcss={ONE_LINE}>
+    <Text>{text}</Text>
+  </Box>
+);
+
+function OverdueTable({ epics }: { epics: readonly OverdueEpic[] }) {
+  return (
+    <DynamicTable
+      head={OVERDUE_HEAD}
+      rowsPerPage={25}
+      rows={epics.map((epic) => ({
+        key: epic.key,
+        cells: [
+          {
+            key: "epic",
+            content: (
+              <Text>
+                <Link href={`/browse/${epic.key}`}>{epic.key}</Link> {epic.summary}
+              </Text>
+            ),
+          },
+          { key: "project", content: epic.projectName },
+          {
+            key: "status",
+            content: (
+              <Box xcss={ONE_LINE}>
+                <Lozenge appearance={epic.statusCategory === "indeterminate" ? "inprogress" : "default"}>{epic.status}</Lozenge>
+              </Box>
+            ),
+          },
+          { key: "due", content: oneLine(epic.dueDate) },
+          { key: "overdue", content: oneLine(plural(epic.daysOverdue, "day")) },
+          { key: "updated", content: oneLine(epic.lastActivity) },
+        ],
+      }))}
+    />
+  );
+}
+
+function OverdueEpics() {
+  const [view, setView] = useState<OverdueView | undefined>(undefined);
+
+  useEffect(() => {
+    call<OverdueView>("getOverdue")
+      .then(setView)
+      .catch(() => setView({ ok: false, problem: "The overdue epics could not be loaded; reload the page to try again" }));
+  }, []);
+
+  const intro = (
+    <Stack space="space.100">
+      <Heading size="large">Overdue epics</Heading>
+      <Text>Open epics past their due date that no exit clause watches, longest overdue first. Only epics you can see are listed.</Text>
+    </Stack>
+  );
+
+  if (view === undefined) {
+    return (
+      <Stack space="space.300">
+        {intro}
+        <Text>Looking for overdue epics…</Text>
+      </Stack>
+    );
+  }
+  if (!view.ok) {
+    return (
+      <Stack space="space.300">
+        {intro}
+        <SectionMessage appearance="error">
+          <Text>{view.problem}.</Text>
+        </SectionMessage>
+      </Stack>
+    );
+  }
+  const [longest] = view.epics;
+  if (longest === undefined) {
+    return (
+      <Stack space="space.300">
+        {intro}
+        <EmptyState header="No overdue epics" description="Every open epic you can see is on schedule, has no due date, or has an exit clause watching it." />
+      </Stack>
+    );
+  }
+  const count = view.epics.length;
+  return (
+    <Stack space="space.400">
+      {intro}
+      <Stack space="space.150">
+        <Text>
+          <Strong>
+            {view.more ? "At least " : ""}
+            {plural(count, "open epic")} {count === 1 ? "is" : "are"} past {count === 1 ? "its" : "their"} due date with no exit clause.
+          </Strong>{" "}
+          The longest is {plural(longest.daysOverdue, "day")} overdue.
+        </Text>
+        <Text color="color.text.subtle">
+          Open an epic to write its exit clause in the Exit Clause panel; if the panel is not showing, open it from the Apps button under the
+          epic&apos;s title.
+        </Text>
+      </Stack>
+      <OverdueTable epics={view.epics} />
+      {view.more && <Text color="color.text.subtle">Jira holds more overdue epics than one search returns; these are the longest overdue.</Text>}
+    </Stack>
+  );
+}
 
 const COLUMNS: ReadonlyArray<readonly [key: string, heading: string, value: (row: LedgerRow) => string]> = [
   ["fired", "Fired", (r) => String(r.fired)],
@@ -102,16 +225,21 @@ function Ledger() {
 const PANEL_TOP = "space.300";
 
 function GlobalPage() {
-  // UI Kit keeps every panel mounted, so the ledger mounts only while shown: each visit reloads it after the sample clock moves.
+  // UI Kit keeps every panel mounted, so the overdue list and the ledger mount only while shown: each visit reloads them,
+  // after a clause is sealed or the sample clock moves.
   const [tab, setTab] = useState(0);
   return (
     <Tabs id="exit-clause-tabs" selected={tab} onChange={(index) => setTab(index)}>
       <TabList>
+        <Tab>Overdue epics</Tab>
         <Tab>Ledger</Tab>
         <Tab>Sample data</Tab>
       </TabList>
       <TabPanel>
-        <Box paddingBlockStart={PANEL_TOP}>{tab === 0 && <Ledger />}</Box>
+        <Box paddingBlockStart={PANEL_TOP}>{tab === 0 && <OverdueEpics />}</Box>
+      </TabPanel>
+      <TabPanel>
+        <Box paddingBlockStart={PANEL_TOP}>{tab === 1 && <Ledger />}</Box>
       </TabPanel>
       <TabPanel>
         <Box paddingBlockStart={PANEL_TOP}>
