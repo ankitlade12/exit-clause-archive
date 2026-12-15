@@ -4,6 +4,7 @@
  */
 import { answerDeadline, type Firing, type SealedClause } from "../domain/clause";
 import { describeCondition, describeReading } from "../domain/describe";
+import { conditionAsFired } from "../domain/evaluate";
 import type { ClauseStore } from "./store";
 
 export type NoticeKind = "fired" | "answered" | "ignored";
@@ -62,14 +63,14 @@ export function noticeComment(clause: SealedClause, notice: Notice): AdfDoc {
       return doc(
         mention(clause.owner),
         text(" An exit clause condition fired on this epic: "),
-        strong(describeCondition(condition)),
+        strong(describeCondition(conditionAsFired(condition, firing.reading))),
         text(`. ${reading}. Answer continue, change or stop in the Exit Clause panel by ${deadline}; without an answer it is recorded as ignored.`),
       );
     case "ignored":
       return doc(
         mention(clause.owner),
         text(` No answer came by ${deadline} to the firing of ${day(firing.firedAt)}: `),
-        strong(describeCondition(condition)),
+        strong(describeCondition(conditionAsFired(condition, firing.reading))),
         text(". It is recorded as ignored. An answer can still be given in the Exit Clause panel; it will count as late."),
       );
     case "answered":

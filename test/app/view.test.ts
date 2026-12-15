@@ -6,7 +6,7 @@ import type { ClauseHistory } from "../../src/domain/history";
 
 const scope: Condition = { id: "c1", type: "scopeGrowth", threshold: 0.3 };
 const churn: Condition = { id: "c2", type: "dateChurn", threshold: 3 };
-const fired: Reading = { conditionId: "c1", state: "fired", value: 0.4, progress: 1.33, evidence: { childCountAtSeal: 20, childCountNow: 28 } };
+const fired: Reading = { conditionId: "c1", state: "fired", value: 0.4, progress: 0.4 / 0.3, evidence: { childCountAtSeal: 20, childCountNow: 28, threshold: 0.3 } };
 const rateLimited: Reading = { conditionId: "c2", state: "unmeasured", value: "", progress: 0, evidence: { reason: "Jira asked the app to slow down" } };
 
 const history: ClauseHistory = {
@@ -34,7 +34,7 @@ describe("the panel's view of a sealed clause", () => {
     expect(view).toMatchObject({ clauseId: "APP-1~1", status: "sealed", owner: "owner-1", team: "Payments", isOwner: true, childCountAtSeal: 20, dueDateAtSeal: "2027-01-10" });
     expect(view.sealed).toEqual([scope, churn]);
     expect(view.conditions).toEqual([
-      { id: "c1", description: "Child items grow more than 30% after sealing", state: "fired", reading: "Grew 40% since the seal: 20 child items then, 28 now", progress: 1.33 },
+      { id: "c1", description: "Child items grow more than 30% after sealing", state: "fired", reading: "Grew 40% since the seal: 20 child items then, 28 now", progress: 0.4 / 0.3 },
       { id: "c2", description: "The due date moves 3 or more times after sealing", state: "unmeasured", reading: "Could not check: Jira asked the app to slow down", progress: null },
     ]);
   });
@@ -82,5 +82,24 @@ describe("the amendment log", () => {
         reason: "Discovery doubled the scope",
       },
     ]);
+  });
+});
+
+describe("a condition whose level moved after it fired", () => {
+  const changed: ClauseHistory = {
+    ...history,
+    events: [
+      ...history.events,
+      { kind: "change", seq: 2, at: "2026-12-03T10:00:00.000Z", by: "owner-1", firingId: "c1#1", reason: "Cutting offline mode", lookAgainAt: { ...scope, threshold: 0.5 } },
+    ],
+  };
+  const view = clauseView(changed, new Date("2026-12-03T12:00:00.000Z"), "owner-1");
+
+  it("measures the latest reading against the level as it stands now", () => {
+    expect(view.conditions[0]).toMatchObject({ description: "Child items grow more than 50% after sealing", progress: 0.4 / 0.5 });
+  });
+
+  it("words the firing at the level it fired at", () => {
+    expect(view.firings[0]?.description).toBe("Child items grow more than 30% after sealing");
   });
 });

@@ -76,6 +76,32 @@ function stateFor(condition: NumericCondition, value: number): State {
   return wouldFire(condition, value) ? "fired" : nearOrArmed(value, thresholdOf(condition));
 }
 
+function forecastProgress(forecastDate: string, targetDate: string, sealedAt: string): number {
+  const sealed = Date.parse(sealedAt);
+  return (Date.parse(forecastDate) - sealed) / (Date.parse(targetDate) - sealed);
+}
+
+/** A reading's progress against the condition as it stands now: an answer or amendment may have moved the level since the check. */
+export function progressAgainst(condition: Condition, reading: Reading, baseline: Baseline): number {
+  if (condition.type === "forecastSlip") {
+    return typeof reading.value === "string" && reading.value !== "" ? forecastProgress(reading.value, condition.targetDate, baseline.sealedAt) : reading.progress;
+  }
+  return typeof reading.value === "number" ? reading.value / thresholdOf(condition) : reading.progress;
+}
+
+/** The condition at the level it fired at, read back from the firing's evidence: later answers and amendments may have moved it. */
+export function conditionAsFired(condition: Condition, reading: Reading): Condition {
+  const { threshold, thresholdDays, targetDate } = reading.evidence;
+  switch (condition.type) {
+    case "forecastSlip":
+      return typeof targetDate === "string" ? { ...condition, targetDate } : condition;
+    case "blockerAge":
+      return typeof thresholdDays === "number" ? { ...condition, thresholdDays } : condition;
+    default:
+      return typeof threshold === "number" ? { ...condition, threshold } : condition;
+  }
+}
+
 function reading(conditionId: string, state: State, value: number, threshold: number, evidence: Evidence): Reading {
   return { conditionId, state, value, progress: value / threshold, evidence };
 }
@@ -142,8 +168,7 @@ function evaluateForecastSlip(
   const { weeks, capped } = forecastFinish(weeklyThroughput, remainingCount, seed);
   const forecastDate = isoDay(now.getTime() + weeks * 7 * DAY_MS);
   const late = forecastDate > input.targetDate;
-  const sealed = Date.parse(baseline.sealedAt);
-  const progress = (Date.parse(forecastDate) - sealed) / (Date.parse(input.targetDate) - sealed);
+  const progress = forecastProgress(forecastDate, input.targetDate, baseline.sealedAt);
   const state: State = late ? (priorDayWasLate ? "fired" : "near") : nearOrArmed(progress, 1);
   return {
     conditionId: input.id,

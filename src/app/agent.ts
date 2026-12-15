@@ -4,7 +4,7 @@
  */
 import { answerDeadline, markIgnored } from "../domain/clause";
 import { describeCondition, describeReading } from "../domain/describe";
-import type { Evidence } from "../domain/evaluate";
+import { conditionAsFired, type Evidence } from "../domain/evaluate";
 import { restoreClause } from "../domain/history";
 import { parseConditions } from "../domain/parse";
 import type { JiraReader } from "../jira/reader";
@@ -123,7 +123,7 @@ export async function firingEvidence(store: ClauseStore, epicKey: string, firing
       return [
         {
           id: f.id,
-          condition: describeCondition(condition),
+          condition: describeCondition(conditionAsFired(condition, f.reading)),
           reading: describeReading(condition, f.reading),
           evidence: f.reading.evidence,
           firedOn: day(f.firedAt),

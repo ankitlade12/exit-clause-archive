@@ -2,7 +2,7 @@
 import { answerDeadline, markIgnored, type Answer, type SealedClause } from "../domain/clause";
 import type { Condition, ConditionType } from "../domain/condition";
 import { describeCondition, describeReading } from "../domain/describe";
-import type { Reading, State } from "../domain/evaluate";
+import { conditionAsFired, progressAgainst, type Reading, type State } from "../domain/evaluate";
 import { restoreClause, type CheckResult, type ClauseHistory } from "../domain/history";
 import { checkDayOf } from "./check";
 
@@ -96,7 +96,7 @@ export function clauseView(history: ClauseHistory, now: Date, viewer: string): C
           id: f.id,
           conditionId: f.conditionId,
           type: condition.type,
-          description: describeCondition(condition),
+          description: describeCondition(conditionAsFired(condition, f.reading)),
           firedAt: f.firedAt,
           reading: describeReading(condition, f.reading),
           answerBy: new Date(answerDeadline(f.firedAt)).toISOString(),
@@ -124,7 +124,7 @@ function conditionView(condition: Condition, clause: SealedClause, reading: Read
     // The restored state, not the reading's: an answer may have re-armed the condition since this reading.
     state: clause.lastStates[condition.id] ?? "armed",
     reading: reading === undefined ? null : describeReading(condition, reading),
-    progress: reading === undefined ? null : reading.progress,
+    progress: reading === undefined ? null : progressAgainst(condition, reading, clause.baseline),
   };
 }
 
