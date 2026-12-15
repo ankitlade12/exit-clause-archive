@@ -35,7 +35,9 @@ describe("parsing conditions from the form or the agent", () => {
     ]);
   });
 
-  it("applies the clause rules too: one to three conditions", () => {
-    expect(parseConditions([]).problems).toEqual(["An exit clause needs one to three conditions"]);
+  it("lets a draft hold no conditions, so its last one can be removed, but never more than three", () => {
+    expect(parseConditions([])).toEqual({ conditions: [], problems: [] });
+    const four = Array.from({ length: 4 }, () => ({ type: "dateChurn", count: 2 }));
+    expect(parseConditions(four).problems).toContain("An exit clause needs one to three conditions");
   });
 });

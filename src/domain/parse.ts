@@ -35,7 +35,8 @@ export interface Parsed {
 export function parseConditions(input: readonly unknown[]): Parsed {
   const conditions: Condition[] = [];
   const problems: string[] = [];
-  if (input.length < 1 || input.length > 3) problems.push("An exit clause needs one to three conditions");
+  // A draft may hold none, so its last condition can be removed; sealing and amending need one to three (conditionProblems).
+  if (input.length > 3) problems.push("An exit clause needs one to three conditions");
   for (const [i, item] of input.entries()) {
     const label = `Condition ${i + 1}`;
     if (typeof item !== "object" || item === null) {
