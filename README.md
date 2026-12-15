@@ -8,7 +8,7 @@
 
 Alerts are cheap; answers are rare. Exit Clause seals an epic's stop conditions before work starts, fires them from live Jira data, and keeps score of whether the team answers: continue, change or stop.
 
-**Built for:** [Atlassian Codegeist 2026](https://codegeist2026.devpost.com) (Apps for Software Teams) · **Runs on:** Atlassian Forge, in Jira Cloud with Rovo · **Decisions:** [docs/adr](docs/adr/)
+**Built for:** [Atlassian Codegeist 2026](https://codegeist2026.devpost.com) (Apps for Software Teams) · **Runs on:** Atlassian Forge, in Jira Cloud with Rovo
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.png">
@@ -68,11 +68,11 @@ You need a Jira Cloud site with Rovo, and a site admin to install the app.
 
 The rules live in `src/domain`: plain TypeScript with no Forge code, so every rule is tested without Jira.
 
-- **Code decides, the agent drafts** ([ADR 0002](docs/adr/0002-code-decides-agent-drafts.md)). The Rovo agent turns plain words into conditions through the same validation as the form, finds overdue epics, and drafts review briefs from stored evidence. Only code measures and fires, and only a person seals or answers.
-- **One firing per crossing** ([ADR 0001](docs/adr/0001-firings-once-per-crossing.md)). A firing is keyed to its condition and the crossing, so a repeated or racing check changes nothing.
-- **Insert-only history** ([ADR 0008](docs/adr/0008-forge-sql-insert-only.md)). Seals, amendments, check results, firings and answers are rows in Forge SQL. Unique keys stand in for transactions, so an answer can never be overwritten by a check.
-- **Moved goalposts** ([ADR 0003](docs/adr/0003-moved-goalpost-means-loosening.md)). Every amendment needs a reason and is logged; the ledger counts the ones that loosen a condition.
-- **A sample clock** ([ADR 0004](docs/adr/0004-sample-clock.md)). Sample epics run on their own clock, so the whole three-week story plays in minutes while the rest of Jira keeps real time.
+- **Code decides, the agent drafts.** The Rovo agent turns plain words into conditions through the same validation as the form, finds overdue epics, and drafts review briefs from stored evidence. Only code measures and fires, and only a person seals or answers.
+- **One firing per crossing.** A firing is keyed to its condition and the crossing, so a repeated or racing check changes nothing.
+- **Insert-only history.** Seals, amendments, check results, firings and answers are rows in Forge SQL. Unique keys stand in for transactions, so an answer can never be overwritten by a check.
+- **Moved goalposts.** Every amendment needs a reason and is logged; the ledger counts the ones that loosen a condition.
+- **A sample clock.** Sample epics run on their own clock, so the whole three-week story plays in minutes while the rest of Jira keeps real time.
 
 ```mermaid
 flowchart TD
@@ -141,7 +141,6 @@ Run the Forge CLI as `npx forge` inside mise: another tool named `forge` may be 
 - `src/frontend`: the UI Kit epic panel and the Exit Clause page.
 - `src/index.ts`: Forge entry points (resolvers, the queue consumer, the scheduled trigger and the Rovo actions).
 - `test`: Vitest suites for the domain, the services and the Jira reader.
-- [`GLOSSARY.md`](GLOSSARY.md): the domain language. [`docs/adr`](docs/adr/): the decisions.
 
 ## License
 

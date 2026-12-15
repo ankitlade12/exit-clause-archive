@@ -5,15 +5,3 @@ node_modules/
 coverage/
 .forge-login.env
 dist/
-
-# Working notes kept locally, not published
-.scratch/
-CLAUDE.md
-PRODUCT.md
-Tripwire PRD for Codegeist 2026.pdf
-docs/agents/
-docs/research/
-docs/prd.md
-docs/submission.md
-docs/video-script.md
-docs/worklog.md

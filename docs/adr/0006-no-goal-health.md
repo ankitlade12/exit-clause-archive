@@ -1,3 +1,0 @@
-# Goal health is out of the build
-
-The PRD's fallback applied: goal health is dropped. The Teamwork Graph API runs only as the signed-in user (no `asApp`), so the daily check cannot read goals; a goal update records its state only when the state changes; and a sample data loader cannot plant goals on a judge's site. The rules need only one Atlassian product besides Forge, and Jira covers it. Sources: Forge's [requestTeamworkGraph](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/) reference and Teamwork Graph's [AtlassianGoalUpdate](https://developer.atlassian.com/platform/teamwork-graph/api-reference/object-types/AtlassianGoalUpdate/) object type.
