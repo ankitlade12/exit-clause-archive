@@ -222,11 +222,19 @@ function sampleDeps(): SampleDeps {
   };
 }
 
-const worker = new Resolver();
+interface SampleJobBody {
+  readonly kind: SampleJobKind;
+  readonly projectKey: string;
+  readonly owner: string;
+  readonly days: number;
+}
 
-/** Runs one sample job. Failures are recorded for the page instead of rethrown, so the judge retries rather than the queue. */
-worker.define("run-sample-job", async ({ payload }) => {
-  const job = payload as { kind: SampleJobKind; projectKey: string; owner: string; days: number };
+/**
+ * The queue's consumer (async events v2: a plain function, not a resolver). Runs one sample job.
+ * Failures are recorded for the page instead of rethrown, so the judge retries rather than the queue.
+ */
+export async function sampleWorker(event: { readonly body: SampleJobBody }): Promise<void> {
+  const job = event.body;
   try {
     const deps = sampleDeps();
     if (job.kind === "load") await loadSample(deps, { projectKey: job.projectKey, owner: job.owner });
@@ -237,9 +245,7 @@ worker.define("run-sample-job", async ({ payload }) => {
     console.error(`Sample ${job.kind} failed`, error);
     await samples.finishJob(error instanceof SampleError ? error.message : `The sample ${job.kind} stopped part-way; run it again to continue`);
   }
-});
-
-export const sampleWorker = worker.getDefinitions();
+}
 
 /** The daily scheduled trigger: check every open clause, each on its own clock. */
 export async function dailyCheck(): Promise<void> {

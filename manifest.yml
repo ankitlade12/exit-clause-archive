@@ -103,9 +103,7 @@ modules:
   consumer:
     - key: sample-jobs-consumer
       queue: sample-jobs
-      resolver:
-        function: sample-worker
-        method: run-sample-job
+      function: sample-worker
   function:
     - key: resolver
       handler: index.resolver
