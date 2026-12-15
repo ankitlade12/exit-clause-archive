@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadOverdue } from "../../src/app/overdue";
+import { epicOverdue, loadOverdue } from "../../src/app/overdue";
 import type { ClauseEvent } from "../../src/domain/history";
 import type { JiraRequest, JiraResponse } from "../../src/jira/requests";
 import { memoryStore } from "./fakes";
@@ -80,5 +80,22 @@ describe("the overdue epics list", () => {
       ok: false,
       problem: "Jira rejected the search: The value 'Epic' does not exist for the field 'issuetype'.",
     });
+  });
+});
+
+describe("an epic's own panel", () => {
+  const issue = (duedate: string | null, category = "new") => jira({ status: 200, body: { key: "MOBL-1", fields: { duedate, status: { statusCategory: { key: category } } } } });
+
+  it("says how far the epic is past its due date while it is open", async () => {
+    const { asked, call } = issue("2024-05-20");
+    expect(await epicOverdue(call, "MOBL-1", now)).toEqual({ dueDate: "2024-05-20", days: 939 });
+    expect(asked).toEqual([{ op: "issue", key: "MOBL-1", fields: ["duedate", "status"] }]);
+  });
+
+  it("says nothing once the epic is done, before its due date, without one, or when Jira will not answer", async () => {
+    expect(await epicOverdue(issue("2024-05-20", "done").call, "MOBL-1", now)).toBeNull();
+    expect(await epicOverdue(issue("2026-12-15").call, "MOBL-1", now)).toBeNull();
+    expect(await epicOverdue(issue(null).call, "MOBL-1", now)).toBeNull();
+    expect(await epicOverdue(jira({ status: 404, body: {} }).call, "MOBL-1", now)).toBeNull();
   });
 });

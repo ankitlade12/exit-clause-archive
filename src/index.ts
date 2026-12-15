@@ -5,7 +5,7 @@ import { clauseForAgent, firingEvidence, proposeConditions, type AgentClause, ty
 import { checkAll, checkClause } from "./app/check";
 import { loadLedger } from "./app/ledger";
 import { sendNotices } from "./app/notices";
-import { loadOverdue } from "./app/overdue";
+import { epicOverdue, loadOverdue } from "./app/overdue";
 import {
   advanceSample,
   loadSample,
@@ -54,11 +54,16 @@ async function panelState(epicKey: string, viewer: string, { sample, nowFor }: C
   const clauseId = (await store.clauseIds(epicKey)).at(-1);
   const history = clauseId === undefined ? undefined : await store.loadHistory(clauseId);
   const now = nowFor(epicKey);
+  const clause = history === undefined ? null : clauseView(history, now, viewer);
+  const sampleDay = sample !== undefined && sampleEpicOf(sample, epicKey) !== undefined ? { day: sample.offsetDays, date: now.toISOString().slice(0, 10) } : null;
+  const watched = clause !== null && clause.status !== "stopped";
   return {
     epicKey,
-    clause: history === undefined ? null : clauseView(history, now, viewer),
+    clause,
     draft: await store.loadDraft(epicKey),
-    sample: sample !== undefined && sampleEpicOf(sample, epicKey) !== undefined ? { day: sample.offsetDays, date: now.toISOString().slice(0, 10) } : null,
+    sample: sampleDay,
+    // Read as the viewer, who can see this epic; sample epics run on the sample clock, so their real due dates say nothing.
+    overdue: watched || sampleDay !== null ? null : await epicOverdue(jiraAs("user"), epicKey, now),
   };
 }
 

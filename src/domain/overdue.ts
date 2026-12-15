@@ -35,6 +35,9 @@ export interface OverdueEpic {
 
 const DAY_MS = 86_400_000;
 
+/** Whole days from a due date to `today`, both yyyy-mm-dd. */
+export const daysPast = (dueDate: string, today: string): number => Math.round((Date.parse(today) - Date.parse(dueDate)) / DAY_MS);
+
 /**
  * Epics due before `today` (yyyy-mm-dd) that no open clause watches, longest overdue first. Sample epics run on the
  * sample clock, so real dates say nothing about them.
@@ -48,7 +51,7 @@ export function overdueEpics(sightings: readonly EpicSighting[], watched: Readon
       projectKey: s.projectKey,
       projectName: s.projectName,
       dueDate: s.dueDate,
-      daysOverdue: Math.round((Date.parse(today) - Date.parse(s.dueDate)) / DAY_MS),
+      daysOverdue: daysPast(s.dueDate, today),
       lastActivity: s.updated.slice(0, 10),
       status: s.status,
       statusCategory: s.statusCategory,

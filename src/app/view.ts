@@ -5,6 +5,7 @@ import { describeCondition, describeReading } from "../domain/describe";
 import { conditionAsFired, progressAgainst, type Reading, type State } from "../domain/evaluate";
 import { restoreClause, type CheckResult, type ClauseHistory } from "../domain/history";
 import { checkDayOf } from "./check";
+import type { Overdue } from "./overdue";
 
 export interface ConditionView {
   readonly id: string;
@@ -68,6 +69,8 @@ export interface PanelState {
   readonly draft: readonly Condition[];
   /** Set on a sample epic: its clause runs on the sample clock. */
   readonly sample: { readonly day: number; readonly date: string } | null;
+  /** Set while no open clause watches the epic and its due date has passed. */
+  readonly overdue: Overdue | null;
 }
 
 /** `now` is the clause's own clock; `viewer` is the account looking at the panel. */

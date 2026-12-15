@@ -660,6 +660,11 @@ function Panel() {
       )}
       {drafting && (
         <Stack space="space.200">
+          {panel.overdue !== null && (
+            <SectionMessage appearance="warning" title={`${plural(panel.overdue.days, "day")} past its due date`}>
+              <Text>Due {panel.overdue.dueDate} and still open, with no exit clause watching it.</Text>
+            </SectionMessage>
+          )}
           <Stack space="space.050">
             <Heading size="small">{clause === null ? "Exit clause" : "A new exit clause"}</Heading>
             <Text>

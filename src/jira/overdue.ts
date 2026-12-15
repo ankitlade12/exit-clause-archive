@@ -46,6 +46,14 @@ export async function searchOverdueEpics(call: JiraCall, today: string): Promise
   return { ok: true, sightings, more: page.nextPageToken !== undefined };
 }
 
+/** The epic's due date while it is open; null once it is done, when it has none, or when Jira will not say. */
+export async function openDueDate(call: JiraCall, epicKey: string): Promise<string | null> {
+  const { status, body } = await call({ op: "issue", key: epicKey, fields: ["duedate", "status"] });
+  if (status !== 200) return null;
+  const { fields = {} } = body as { fields?: Fields };
+  return fields.status?.statusCategory?.key !== "done" && typeof fields.duedate === "string" ? fields.duedate : null;
+}
+
 function problemFor(status: number, body: unknown): string {
   if (status === 400) {
     const { errorMessages = [] } = (body ?? {}) as { errorMessages?: string[] };
