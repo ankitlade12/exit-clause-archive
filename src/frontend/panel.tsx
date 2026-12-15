@@ -17,6 +17,7 @@ import ForgeReconciler, {
   TextArea,
   Textfield,
   User,
+  xcss,
 } from "@forge/react";
 import { rovo } from "@forge/bridge";
 import { call } from "./call";
@@ -28,6 +29,9 @@ import { describeCondition } from "../domain/describe";
 type SaveResult = { ok: true; draft: Condition[] } | { ok: false; problems: string[] };
 type ActionResponse = { ok: true; panel: PanelState } | { ok: false; problems: string[] };
 type Problems = { title: string; items: readonly string[] };
+
+/** Keeps a lozenge at its full width beside wrapping text, so a narrow panel never truncates the state. */
+const LOZENGE_SLOT = xcss({ minWidth: "max-content" });
 
 const STATE: Record<ConditionView["state"], { label: string; appearance: "default" | "moved" | "removed" }> = {
   armed: { label: "Armed", appearance: "default" },
@@ -72,11 +76,13 @@ function nextId(conditions: readonly Condition[]): string {
   for (let n = 1; ; n++) if (!used.has(`c${n}`)) return `c${n}`;
 }
 
+/** Text fields take `values` only as their starting text (defaultValue). UI Kit sends each keystroke through the app and back,
+ * so a controlled value arriving late would erase what was typed since; `set` reports every change instead. */
 function NewConditionFields({ type, values, set, prefix = "" }: { type: ConditionType; values: ConditionInput; set: (key: string, value: string) => void; prefix?: string }) {
   const number = (key: string, label: string) => (
     <Box>
       <Label labelFor={`${prefix}${key}`}>{label}</Label>
-      <Textfield id={`${prefix}${key}`} type="number" value={values[key] ?? ""} onChange={(e) => set(key, e.target.value)} />
+      <Textfield id={`${prefix}${key}`} type="number" defaultValue={values[key] ?? ""} onChange={(e) => set(key, e.target.value)} />
     </Box>
   );
   switch (type) {
@@ -91,7 +97,7 @@ function NewConditionFields({ type, values, set, prefix = "" }: { type: Conditio
         <Stack space="space.100">
           <Box>
             <Label labelFor={`${prefix}jql`}>JQL query</Label>
-            <Textfield id={`${prefix}jql`} value={values.jql ?? ""} onChange={(e) => set("jql", e.target.value)} />
+            <Textfield id={`${prefix}jql`} defaultValue={values.jql ?? ""} onChange={(e) => set("jql", e.target.value)} />
           </Box>
           {number("count", "Fires when it returns this many issues or more")}
         </Stack>
@@ -178,6 +184,12 @@ function DraftEditor({ epicKey, initial, onSealed }: { epicKey: string; initial:
   const [sealing, setSealing] = useState(false);
   const [type, setType] = useState<ConditionType>("scopeGrowth");
   const [values, setValues] = useState<ConditionInput>({});
+  /** Bumped to clear the uncontrolled fields: a new key mounts them empty. */
+  const [fieldsKey, setFieldsKey] = useState(0);
+  const clearFields = () => {
+    setValues({});
+    setFieldsKey((k) => k + 1);
+  };
 
   const save = async (conditions: ConditionInput[]): Promise<boolean> => {
     setSaving(true);
@@ -201,7 +213,7 @@ function DraftEditor({ epicKey, initial, onSealed }: { epicKey: string; initial:
   };
 
   const add = async () => {
-    if (await save([...draft.map(toInput), { ...values, id: nextId(draft), type }])) setValues({});
+    if (await save([...draft.map(toInput), { ...values, id: nextId(draft), type }])) clearFields();
   };
 
   const seal = async () => {
@@ -260,11 +272,11 @@ function DraftEditor({ epicKey, initial, onSealed }: { epicKey: string; initial:
               value={TYPE_OPTIONS.find((o) => o.value === type)}
               onChange={(option: { value: ConditionType }) => {
                 setType(option.value);
-                setValues({});
+                clearFields();
               }}
             />
           </Box>
-          <NewConditionFields type={type} values={values} set={(key, value) => setValues({ ...values, [key]: value })} />
+          <NewConditionFields key={fieldsKey} type={type} values={values} set={(key, value) => setValues((v) => ({ ...v, [key]: value }))} />
           <Inline>
             <LoadingButton isLoading={saving} isDisabled={sealing} onClick={add}>
               Add condition
@@ -297,7 +309,9 @@ function ConditionRow({ condition }: { condition: ConditionView }) {
     <Stack space="space.075">
       <Inline space="space.100" alignBlock="start" spread="space-between">
         <Text weight="medium">{condition.description}</Text>
-        <Lozenge appearance={state.appearance}>{state.label}</Lozenge>
+        <Box xcss={LOZENGE_SLOT}>
+          <Lozenge appearance={state.appearance}>{state.label}</Lozenge>
+        </Box>
       </Inline>
       {progress !== null && <ProgressBar value={progress} ariaLabel={`${Math.round(progress * 100)}% of the way to firing`} />}
       {condition.reading !== null && (
@@ -370,12 +384,12 @@ function ReviewForm({ epicKey, firing, condition, onAnswered, onCancel }: { epic
           <Text size="small" color="color.text.subtle">
             {kind === "continue" ? "Look again when the condition passes this level, beyond the value that fired:" : "Optionally, a new level at which to look again:"}
           </Text>
-          <NewConditionFields type={condition.type} values={values} set={(key, value) => setValues({ ...values, [key]: value })} />
+          <NewConditionFields type={condition.type} values={values} set={(key, value) => setValues((v) => ({ ...v, [key]: value }))} />
         </Stack>
       )}
       <Box>
         <Label labelFor="reason">Reason, posted on the epic</Label>
-        <TextArea id="reason" value={reason} onChange={(e) => setReason(String(e.target.value ?? ""))} />
+        <TextArea id="reason" defaultValue="" onChange={(e) => setReason(String(e.target.value ?? ""))} />
       </Box>
       <ProblemList problems={problems} />
       <Inline space="space.100">
@@ -443,12 +457,12 @@ function AmendForm({ sealed, onAmended, onCancel }: { sealed: readonly Condition
       {sealed.map((c) => (
         <Stack key={c.id} space="space.050">
           <Text weight="medium">{describeCondition(c)}</Text>
-          <NewConditionFields prefix={`${c.id}-`} type={c.type} values={valuesOf(c)} set={(key, value) => setValues({ ...values, [c.id]: { ...valuesOf(c), [key]: value } })} />
+          <NewConditionFields prefix={`${c.id}-`} type={c.type} values={valuesOf(c)} set={(key, value) => setValues((v) => ({ ...v, [c.id]: { ...(v[c.id] ?? toInput(c)), [key]: value } }))} />
         </Stack>
       ))}
       <Box>
         <Label labelFor="amend-reason">Reason for the change</Label>
-        <TextArea id="amend-reason" value={reason} onChange={(e) => setReason(String(e.target.value ?? ""))} />
+        <TextArea id="amend-reason" defaultValue="" onChange={(e) => setReason(String(e.target.value ?? ""))} />
       </Box>
       <ProblemList problems={problems} />
       <Inline space="space.100">
@@ -524,11 +538,11 @@ function SealedView({ epicKey, clause, checking, onCheck, onChange }: { epicKey:
         <Inline space="space.050" alignBlock="center" shouldWrap>
           <Text color="color.text.subtle">Sealed {day(clause.sealedAt)} by</Text>
           <User accountId={clause.owner} />
-          <Text color="color.text.subtle">
-            for {clause.team}. At the seal: {plural(clause.childCountAtSeal, "child item")}
-            {clause.dueDateAtSeal === null ? ", no due date" : `, due ${clause.dueDateAtSeal}`}.
-          </Text>
         </Inline>
+        <Text color="color.text.subtle">
+          {clause.team === "" ? "" : `Team: ${clause.team}. `}At the seal: {plural(clause.childCountAtSeal, "child item")}
+          {clause.dueDateAtSeal === null ? ", no due date" : `, due ${clause.dueDateAtSeal}`}.
+        </Text>
       </Stack>
 
       {waiting.map((firing) => {
