@@ -1,6 +1,6 @@
 # Devpost submission: Exit Clause
 
-Paste-ready text for the Codegeist 2026 "Enter Submission" form. Before pasting, check the three items marked **verify**: each depends on the deployed app, and the text must only claim what the video shows working.
+Paste-ready text for the Codegeist 2026 "Enter Submission" form. Before pasting, check the item marked **verify**: it depends on the production install, and the text must only claim what the video shows working.
 
 ## Form fields
 
@@ -77,11 +77,11 @@ Goal health from Atlassian Goals and Teamwork Graph, conditions on Confluence de
 The app needs Jira with Rovo, and installing it needs a site admin.
 
 1. Install Exit Clause with the installation link (Jira only).
-2. Open **Apps > Exit Clause**, then the **Sample data** tab. Choose a Jira software project and select **Load sample data**. Loading takes about a minute. **Verify** on a team-managed and a company-managed project.
-3. Open the **Mobile** sample epic. In the Exit Clause panel, select **Write conditions with Rovo** and ask for a clause in your own words, or add conditions with the form. Then select **Seal exit clause**.
-4. Back on the Sample data tab, select **Advance one week**. Firings appear on the sample epics and as epic comments.
-5. Open a fired epic, select **Review and answer**, try **Draft brief with Rovo**, and answer continue, change or stop.
-6. Advance again: firings left unanswered for five working days are marked ignored. The **Ledger** tab shows the record by team and by project.
-7. Select **Remove sample data** when done.
-
-**Verify** each step against the deployed app before submitting, and update the wording to match the screens.
+2. Open **Apps > Exit Clause**, then the **Sample data** tab. Choose a Jira software project and select **Load sample data**. Loading takes about a minute and creates four sample epics, each labelled exit-clause-sample.
+3. Open the **Mobile onboarding** epic from the Sample data tab. If the epic shows no Exit Clause panel, select the Exit Clause button under the epic's title. As a site admin you can then choose **Show for all work items** from the panel's ••• menu, so the panel appears on every epic.
+4. In the panel, select **Write conditions with Rovo** and describe the clause in your own words, for example "Rethink this if it grows more than 30% or the forecast slips past June 30, 2027". Rovo shows the conditions it will save; select **Confirm selected**, and the draft appears in the panel within a few seconds. You can also add conditions with the form. Then select **Seal exit clause**.
+5. Optionally, select **Amend conditions**, raise a level and give a reason. The amendment log records it as a moved goalpost.
+6. On the Sample data tab, select **Advance one week**; it takes up to a minute. Planted conditions fire on the sample epics, and each firing posts an epic comment that mentions the Owner. The Mobile epic grows from 21 to 29 child items, 38% above the seal.
+7. On a fired epic, select **Review and answer**. Try **Draft brief with Rovo**, then choose continue, change or stop, give a reason and select **Record answer**.
+8. Advance one more week. Firings left unanswered for five working days are marked ignored, and the **Ledger** tab shows the record by team and by project.
+9. Select **Remove sample data** when done; it takes a minute or two.

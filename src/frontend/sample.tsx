@@ -9,8 +9,8 @@ type Project = { key: string; name: string };
 
 const RUNNING: Record<NonNullable<SampleJob["running"]>, string> = {
   load: "Loading the sample data. This takes about a minute; you can leave this page and come back.",
-  advance: "Advancing the sample clock and checking the sample clauses…",
-  remove: "Removing the sample data…",
+  advance: "Advancing the sample clock and checking the sample clauses. This takes up to a minute.",
+  remove: "Removing the sample data. This takes a minute or two; you can leave this page and come back.",
 };
 const POLL_MS = 3_000;
 
