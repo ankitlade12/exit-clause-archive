@@ -86,17 +86,21 @@ it("summarises the sample for the page: the sample day and date, the epics, and 
     stepsDone: [1, 8],
     deleted: [],
   };
-  expect(sampleSummary(state, new Date("2027-01-04T10:05:00.000Z"))).toEqual({
+  const sealedByLoader = new Set(["SAM-1", "SAM-2", "SAM-3"]);
+  expect(sampleSummary(state, new Date("2027-01-04T10:05:00.000Z"), sealedByLoader)).toEqual({
     projectKey: "SAM",
     day: 8,
     date: "2027-01-12",
     complete: false,
     epics: [
-      { id: "checkout", summary: "Checkout redesign", key: "SAM-1", team: "Payments", sealedByLoader: true },
-      { id: "search", summary: "Search relevance", key: "SAM-2", team: "Search", sealedByLoader: true },
-      { id: "export", summary: "Data export", key: "SAM-3", team: "Platform", sealedByLoader: true },
-      { id: "mobile", summary: "Mobile onboarding", key: "SAM-4", team: "Growth", sealedByLoader: false },
+      { id: "checkout", summary: "Checkout redesign", key: "SAM-1", team: "Payments", sealedByLoader: true, hasClause: true },
+      { id: "search", summary: "Search relevance", key: "SAM-2", team: "Search", sealedByLoader: true, hasClause: true },
+      { id: "export", summary: "Data export", key: "SAM-3", team: "Platform", sealedByLoader: true, hasClause: true },
+      { id: "mobile", summary: "Mobile onboarding", key: "SAM-4", team: "Growth", sealedByLoader: false, hasClause: false },
     ],
   });
-  expect(sampleSummary({ ...state, offsetDays: 21 }, new Date("2027-01-04T10:05:00.000Z")).complete).toBe(true);
+  // Once the judge seals the mobile epic, the summary says so instead of inviting them to write one.
+  const mobile = sampleSummary(state, new Date("2027-01-04T10:05:00.000Z"), new Set([...sealedByLoader, "SAM-4"])).epics.find((e) => e.id === "mobile");
+  expect(mobile?.hasClause).toBe(true);
+  expect(sampleSummary({ ...state, offsetDays: 21 }, new Date("2027-01-04T10:05:00.000Z"), sealedByLoader).complete).toBe(true);
 });

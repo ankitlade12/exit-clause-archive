@@ -124,7 +124,11 @@ export function SampleData() {
                 <Link href={`/browse/${epic.key}`}>{epic.key}</Link>
                 <Text>
                   {epic.summary}, {epic.team}.{" "}
-                  {epic.sealedByLoader ? "Exit clause sealed for you." : "No clause yet: open it and write your own, for example child items grow more than 30%, then advance a week."}
+                  {epic.sealedByLoader
+                    ? "Exit clause sealed for you."
+                    : epic.hasClause
+                      ? "Exit clause sealed."
+                      : "No clause yet: open it and write your own, for example child items grow more than 30%, then advance a week."}
                 </Text>
               </Inline>
             ))}

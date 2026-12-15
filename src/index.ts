@@ -172,7 +172,10 @@ resolver.define("getLedger", async () => loadLedger(store, (await clocks()).nowF
 
 resolver.define("getSample", async () => {
   const [sample, job] = await Promise.all([samples.loadSample(), samples.job()]);
-  return { sample: sample === undefined ? null : sampleSummary(sample, new Date()), job };
+  if (sample === undefined) return { sample: null, job };
+  const keys = Object.values(sample.epics);
+  const hasClause = await Promise.all(keys.map(async (key) => (await store.clauseIds(key)).length > 0));
+  return { sample: sampleSummary(sample, new Date(), new Set(keys.filter((_, i) => hasClause[i]))), job };
 });
 
 /** Software projects the judge can see, to load the sample into. */

@@ -139,10 +139,11 @@ export interface SampleSummary {
   readonly date: string;
   /** The story has played all its weeks; the clock stops. */
   readonly complete: boolean;
-  readonly epics: ReadonlyArray<{ readonly id: SampleEpicId; readonly summary: string; readonly key: string; readonly team: string; readonly sealedByLoader: boolean }>;
+  readonly epics: ReadonlyArray<{ readonly id: SampleEpicId; readonly summary: string; readonly key: string; readonly team: string; readonly sealedByLoader: boolean; readonly hasClause: boolean }>;
 }
 
-export function sampleSummary(state: SampleState, realNow: Date): SampleSummary {
+/** `sealed` holds the epic keys that have a clause now, so the page can tell a judge whose clause is already written. */
+export function sampleSummary(state: SampleState, realNow: Date, sealed: ReadonlySet<string>): SampleSummary {
   return {
     projectKey: state.projectKey,
     day: state.offsetDays,
@@ -150,7 +151,7 @@ export function sampleSummary(state: SampleState, realNow: Date): SampleSummary 
     complete: state.offsetDays >= STORY_DAYS,
     epics: SAMPLE_EPICS.flatMap((e) => {
       const key = state.epics[e.id];
-      return key === undefined ? [] : [{ id: e.id, summary: e.summary, key, team: e.team, sealedByLoader: e.sealed }];
+      return key === undefined ? [] : [{ id: e.id, summary: e.summary, key, team: e.team, sealedByLoader: e.sealed, hasClause: sealed.has(key) }];
     }),
   };
 }
